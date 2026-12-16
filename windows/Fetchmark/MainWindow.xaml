@@ -4,6 +4,101 @@
         xmlns:local="clr-namespace:Fetchmark"
         Title="Fetchmark" Width="1000" Height="680" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen" Icon="Assets/AppIcon.png">
+    <Window.Resources>
+        <!-- Video or audio, quality and the extra options. Used on the video card and the playlist card. -->
+        <DataTemplate x:Key="Choices">
+            <StackPanel>
+                <Border CornerRadius="9" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,14"
+                        Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" IsChecked="{Binding IsVideoKind}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE714;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding L[home.kindVideo]}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource Segment}" IsChecked="{Binding IsAudioKind}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8D6;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding L[home.kindAudio]}" />
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{Binding QualityTitle}" Style="{StaticResource FieldLabel}" />
+                <ListBox ItemsSource="{Binding Tiles}" SelectedValuePath="Id" SelectedValue="{Binding SelectedPreset}"
+                         ItemContainerStyle="{StaticResource TileItem}" Background="Transparent" BorderThickness="0">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ItemsPresenter />
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:Tile}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Help}" Style="{StaticResource Caption}" Margin="0,2,0,0"
+                                           Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Expander Header="{Binding L[home.options]}" IsExpanded="{Binding ShowOptions}" Margin="0,6,0,0" HorizontalAlignment="Stretch">
+                    <Grid Margin="4,12,4,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="24" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <StackPanel Visibility="{Binding SelectedIsAudio, Converter={StaticResource NotVisible}}" Margin="0,0,0,14">
+                                <TextBlock Text="{Binding L[home.container]}" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding ContainerChoices}" DisplayMemberPath="Label" SelectedValuePath="Id"
+                                          SelectedValue="{Binding Container}" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding L[home.subtitles]}" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding SubtitleChoices}" DisplayMemberPath="Label" SelectedValuePath="Id"
+                                      SelectedValue="{Binding ChosenSubtitles}" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                            <TextBlock Text="{Binding L[home.subtitleLanguages]}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding ChosenLanguages, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4" />
+                            <TextBlock Style="{StaticResource Caption}" Visibility="{Binding HasSubtitles, Converter={StaticResource Visible}}">
+                                <Run Text="{Binding L[home.subtitles], Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding AvailableSubtitles, Mode=OneWay}" />
+                            </TextBlock>
+                            <TextBlock Text="{Binding L[home.noSubtitles]}" Style="{StaticResource Caption}"
+                                       Visibility="{Binding HasSubtitles, Converter={StaticResource NotVisible}}" />
+                            <CheckBox Content="{Binding L[home.autoSubtitles]}" IsChecked="{Binding ChosenAutoSubtitles}" Margin="0,6,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{Binding L[home.section]}" Style="{StaticResource FieldLabel}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBlock Text="{Binding L[home.sectionFrom]}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox Text="{Binding SectionStart, UpdateSourceTrigger=PropertyChanged}" Width="90" />
+                                <TextBlock Text="{Binding L[home.sectionTo]}" VerticalAlignment="Center" Margin="14,0,8,0" />
+                                <TextBox Text="{Binding SectionEnd, UpdateSourceTrigger=PropertyChanged}" Width="90" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding L[home.sectionHelp]}" Style="{StaticResource Caption}"
+                                       Visibility="{Binding SectionInvalid, Converter={StaticResource NotVisible}}" />
+                            <TextBlock Text="{Binding L[home.sectionInvalid]}" Foreground="{StaticResource DangerBrush}" FontSize="12" TextWrapping="Wrap"
+                                       Visibility="{Binding SectionInvalid, Converter={StaticResource Visible}}" />
+                            <TextBlock Text="{Binding L[home.sponsorBlock]}" Style="{StaticResource FieldLabel}" Margin="0,14,0,6" />
+                            <ComboBox ItemsSource="{Binding SponsorChoices}" DisplayMemberPath="Label" SelectedValuePath="Id"
+                                      SelectedValue="{Binding ChosenSponsorBlock}" HorizontalAlignment="Stretch" />
+                            <CheckBox IsChecked="{Binding ChosenEmbedExtras}" Margin="0,14,0,0">
+                                <TextBlock Text="{Binding L[home.embedExtras]}" TextWrapping="Wrap" />
+                            </CheckBox>
+                        </StackPanel>
+                    </Grid>
+                </Expander>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
     <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="210" />
@@ -13,7 +108,7 @@
         <!-- Sidebar -->
         <DockPanel Grid.Column="0" Margin="10,14,6,14">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,18">
-                <Image Source="Assets/AppIcon.png" Width="30" Height="30" />
+                <Image Source="Assets/AppIcon.png" Width="32" Height="32" />
                 <TextBlock Text="{Binding L[app.name]}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
             </StackPanel>
             <ListBox x:Name="Nav" SelectedIndex="{Binding Page, Mode=TwoWay}" BorderThickness="0" Background="Transparent">
@@ -72,16 +167,50 @@
 
             <!-- Download -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding Page, Converter={StaticResource PageVisible}, ConverterParameter=0}">
-                <StackPanel>
-                    <TextBlock Text="{Binding L[home.title]}" Style="{StaticResource PageTitle}" />
-                    <DockPanel Margin="0,0,0,10">
-                        <Button DockPanel.Dock="Right" Content="{Binding L[home.fetch]}" Command="{Binding FetchCommand}" Style="{DynamicResource AccentButtonStyle}" Margin="8,0,0,0" MinWidth="96" />
-                        <Button DockPanel.Dock="Right" Content="{Binding L[home.paste]}" Command="{Binding PasteCommand}" Margin="8,0,0,0" />
-                        <TextBox x:Name="UrlBox" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" FontSize="15" Padding="10,7"
-                                 AutomationProperties.Name="{Binding L[home.placeholder]}" KeyDown="UrlBox_KeyDown" />
-                    </DockPanel>
-                    <DockPanel Margin="2,0,0,14" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
-                        <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="40" Height="4" Margin="0,0,10,0"
+                <StackPanel Margin="0,0,6,0">
+                    <!-- The coloured header with the link box -->
+                    <Border CornerRadius="14" Background="{StaticResource BrandGradient}" Padding="24,22" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,18">
+                                <Border DockPanel.Dock="Left" CornerRadius="12" Background="#26FFFFFF" Padding="5" Margin="0,0,14,0">
+                                    <Image Source="Assets/AppIcon.png" Width="44" Height="44" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L[home.title]}" FontSize="24" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding L[app.tagline]}" Foreground="White" Opacity="0.88" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Command="{Binding FetchCommand}" Style="{StaticResource HeroButton}" Margin="8,0,0,0" MinWidth="104">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding L[home.fetch]}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button DockPanel.Dock="Right" Command="{Binding PasteCommand}" Style="{StaticResource HeroGhostButton}" Margin="8,0,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE77F;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding L[home.paste]}" />
+                                    </StackPanel>
+                                </Button>
+                                <Grid>
+                                    <TextBox x:Name="UrlBox" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" FontSize="15" Padding="12,8,40,8"
+                                             VerticalContentAlignment="Center" AutomationProperties.Name="{Binding L[home.placeholder]}" KeyDown="UrlBox_KeyDown" />
+                                    <TextBlock Text="{Binding L[home.placeholder]}" FontSize="15" Opacity="0.5" Margin="14,0,40,0" VerticalAlignment="Center"
+                                               IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                                               Visibility="{Binding UrlIsEmpty, Converter={StaticResource Visible}}" />
+                                    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Padding="6,4" Background="Transparent" BorderThickness="0"
+                                            Command="{Binding ClearCommand}" ToolTip="{Binding L[home.clear]}" AutomationProperties.Name="{Binding L[home.clear]}"
+                                            Visibility="{Binding Url, Converter={StaticResource NotEmpty}}">
+                                        <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="11" />
+                                    </Button>
+                                </Grid>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <DockPanel Margin="4,0,0,12" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+                        <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="40" Height="4" Margin="0,0,10,0" Foreground="{StaticResource BrandPinkBrush}"
                                      Visibility="{Binding IsFetching, Converter={StaticResource Visible}}" />
                         <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
                             <TextBlock.Style>
@@ -89,7 +218,7 @@
                                     <Setter Property="Opacity" Value="0.75" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsError}" Value="True">
-                                            <Setter Property="Foreground" Value="#D13438" />
+                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
                                             <Setter Property="Opacity" Value="1" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -98,44 +227,121 @@
                         </TextBlock>
                     </DockPanel>
 
+                    <!-- Before a link: the sites it works with and how it works -->
+                    <StackPanel Visibility="{Binding HasNoInfo, Converter={StaticResource Visible}}">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding L[home.sites]}" Style="{StaticResource SectionTitle}" />
+                                <ItemsControl ItemsSource="{Binding PopularSites}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Pill}" Margin="0,0,8,8" Padding="12,4">
+                                                <TextBlock Text="{Binding}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Margin="0,4,0,0">
+                                    <Hyperlink Command="{Binding OpenSitesCommand}" Foreground="{StaticResource BrandPinkBrush}">
+                                        <Run Text="{Binding L[home.allSites], Mode=OneWay}" />
+                                    </Hyperlink>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Steps}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:Tile}">
+                                    <Border Style="{StaticResource Card}" Margin="0,0,10,12">
+                                        <StackPanel>
+                                            <Grid Width="30" Height="30" HorizontalAlignment="Left" Margin="0,0,0,10">
+                                                <Ellipse Fill="{StaticResource BrandGradient}" />
+                                                <TextBlock Text="{Binding Id}" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <!-- One video -->
                     <Border Style="{StaticResource Card}" Visibility="{Binding HasVideo, Converter={StaticResource Visible}}">
-                        <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="240" Height="135" CornerRadius="6" ClipToBounds="True" Margin="0,0,18,0"
-                                    Background="{DynamicResource ControlFillColorSecondaryBrush}" VerticalAlignment="Top">
-                                <Grid>
-                                    <TextBlock Text="&#xE714;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="36" Opacity="0.4"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    <Image Source="{Binding Thumbnail, TargetNullValue={x:Null}}" Stretch="UniformToFill"
-                                           Visibility="{Binding HasThumbnail, Converter={StaticResource Visible}}" />
-                                </Grid>
-                            </Border>
-                            <StackPanel>
-                                <TextBlock Text="{Binding Info.Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding InfoDetails}" Style="{StaticResource Secondary}" Margin="0,4,0,14" />
-                                <TextBlock Text="{Binding L[home.format]}" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Label" SelectedValuePath="Id"
-                                          SelectedValue="{Binding SelectedPreset}" MinWidth="260" HorizontalAlignment="Left" />
-                                <Button Content="{Binding L[home.download]}" Command="{Binding DownloadCommand}" Style="{DynamicResource AccentButtonStyle}"
-                                        HorizontalAlignment="Left" Margin="0,14,0,0" MinWidth="120" />
-                            </StackPanel>
-                        </DockPanel>
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,18">
+                                <Border DockPanel.Dock="Left" Width="272" Height="153" CornerRadius="9" Margin="0,0,20,0" VerticalAlignment="Top"
+                                        Background="{StaticResource BrandGradient}">
+                                    <Grid>
+                                        <TextBlock Text="&#xE768;" Style="{StaticResource Glyph}" FontSize="40" Foreground="White" Opacity="0.9" HorizontalAlignment="Center" />
+                                        <Image Source="{Binding Thumbnail, TargetNullValue={x:Null}}" Stretch="UniformToFill"
+                                               Visibility="{Binding HasThumbnail, Converter={StaticResource Visible}}" />
+                                        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" CornerRadius="4" Padding="6,1" Background="#B3000000"
+                                                Visibility="{Binding DurationText, Converter={StaticResource NotEmpty}}">
+                                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Info.Title}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="80" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Info.Channel}" Style="{StaticResource Secondary}" Margin="0,4,0,12" />
+                                    <WrapPanel>
+                                        <Border Style="{StaticResource Pill}" Visibility="{Binding QualityPill, Converter={StaticResource NotEmpty}}">
+                                            <TextBlock Text="{Binding QualityPill}" FontSize="12" FontWeight="SemiBold" />
+                                        </Border>
+                                        <Border Style="{StaticResource Pill}" Visibility="{Binding HasSubtitles, Converter={StaticResource Visible}}">
+                                            <TextBlock Text="{Binding SubtitlesPill}" FontSize="12" />
+                                        </Border>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </DockPanel>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Choices}" Focusable="False" />
+                            <DockPanel Margin="0,18,0,0">
+                                <Button DockPanel.Dock="Right" Command="{Binding DownloadCommand}" Style="{StaticResource BrandButton}" MinWidth="140">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding L[home.download]}" />
+                                    </StackPanel>
+                                </Button>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" Opacity="0.7" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding SaveToText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
                     </Border>
 
                     <!-- A playlist -->
                     <Border Style="{StaticResource Card}" Visibility="{Binding HasPlaylist, Converter={StaticResource Visible}}">
                         <StackPanel>
-                            <TextBlock Text="{Binding Info.Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding PlaylistText}" Style="{StaticResource Secondary}" Margin="0,4,0,14" />
-                            <TextBlock Text="{Binding L[home.format]}" Margin="0,0,0,4" />
-                            <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Label" SelectedValuePath="Id"
-                                      SelectedValue="{Binding SelectedPreset}" MinWidth="260" HorizontalAlignment="Left" />
-                            <Button Content="{Binding L[home.choosePlaylist]}" Command="{Binding OpenPlaylistCommand}" Style="{DynamicResource AccentButtonStyle}"
-                                    HorizontalAlignment="Left" Margin="0,14,0,0" />
+                            <DockPanel Margin="0,0,0,18">
+                                <Border DockPanel.Dock="Left" Width="64" Height="64" CornerRadius="10" Margin="0,0,16,0" Background="{StaticResource BrandGradient}">
+                                    <TextBlock Text="&#xE90B;" Style="{StaticResource Glyph}" FontSize="28" Foreground="White" HorizontalAlignment="Center" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Info.Title}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding PlaylistText}" Style="{StaticResource Secondary}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Choices}" Focusable="False" />
+                            <DockPanel Margin="0,18,0,0">
+                                <Button DockPanel.Dock="Right" Content="{Binding L[home.choosePlaylist]}" Command="{Binding OpenPlaylistCommand}"
+                                        Style="{StaticResource BrandButton}" MinWidth="140" />
+                                <TextBlock Text="{Binding SaveToText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="{Binding L[notice.text]}" Style="{StaticResource Secondary}" FontSize="12" Margin="2,8,0,0" />
+                    <TextBlock Text="{Binding L[notice.text]}" Style="{StaticResource Caption}" Margin="4,6,0,0" />
                 </StackPanel>
             </ScrollViewer>
 
@@ -146,21 +352,44 @@
                     <TextBlock Text="{Binding L[downloads.title]}" Style="{StaticResource PageTitle}" />
                 </DockPanel>
                 <Grid>
-                    <TextBlock Text="{Binding L[downloads.empty]}" Style="{StaticResource Secondary}" Margin="2,0,0,0"
-                               Visibility="{Binding HasDownloads, Converter={StaticResource NotVisible}}" />
+                    <Border Style="{StaticResource Card}" VerticalAlignment="Top" Padding="28"
+                            Visibility="{Binding HasDownloads, Converter={StaticResource NotVisible}}">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" FontSize="34" Foreground="{StaticResource BrandPinkBrush}" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                            <TextBlock Text="{Binding L[downloads.empty]}" Style="{StaticResource Secondary}" TextAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Queue.Items}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type local:DownloadItem}">
-                                    <Border Style="{StaticResource Card}" Margin="0,0,4,10">
+                                    <Border Style="{StaticResource Card}" Margin="0,0,4,10" Padding="14">
                                         <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="96" Height="54" CornerRadius="7" Margin="0,0,14,0" VerticalAlignment="Top"
+                                                    Background="{StaticResource BrandGradient}">
+                                                <TextBlock FontSize="22" Foreground="White" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+                                                            <Setter Property="Text" Value="&#xE768;" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsAudio}" Value="True">
+                                                                    <Setter Property="Text" Value="&#xE8D6;" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                                                 <Button Content="{Binding DataContext.L[downloads.open], RelativeSource={RelativeSource AncestorType=Window}}"
                                                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Style="{StaticResource BrandButton}" Padding="14,6"
                                                         Visibility="{Binding IsDone, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
-                                                <Button Content="{Binding DataContext.L[downloads.showInFolder], RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        Command="{Binding DataContext.RevealCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                        Visibility="{Binding IsDone, Converter={StaticResource Visible}}" />
+                                                <Button Command="{Binding DataContext.RevealCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        ToolTip="{Binding DataContext.L[downloads.showInFolder], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Visibility="{Binding IsDone, Converter={StaticResource Visible}}">
+                                                    <TextBlock Text="&#xE838;" Style="{StaticResource Glyph}" />
+                                                </Button>
                                                 <Button Content="{Binding DataContext.L[settings.update], RelativeSource={RelativeSource AncestorType=Window}}"
                                                         Command="{Binding DataContext.UpdateEngineCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         Visibility="{Binding NeedsEngineUpdate, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
@@ -173,15 +402,36 @@
                                             </StackPanel>
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Style="{StaticResource Secondary}" Margin="0,2,0,0">
-                                                    <Run Text="{Binding Preset.Label, Mode=OneWay, Converter={x:Static local:LabelConverter.Instance}}" />
-                                                    <Run Text=" · " />
-                                                    <Run Text="{Binding Detail, Mode=OneWay}" />
-                                                </TextBlock>
-                                                <ProgressBar Height="4" Margin="0,8,0,0" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
+                                                <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                <ProgressBar Height="5" Margin="0,8,0,0" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
+                                                             Foreground="{StaticResource BrandPinkBrush}"
                                                              IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
                                                              Visibility="{Binding ShowsProgress, Converter={StaticResource Visible}}" />
-                                                <TextBlock Text="{Binding Error}" Foreground="#D13438" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                    <Border Padding="9,1">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                                        <Setter Property="Background" Value="#1F0F7B0F" />
+                                                                        <Setter Property="BorderBrush" Value="#550F7B0F" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsFailed}" Value="True">
+                                                                        <Setter Property="Background" Value="#1FD13438" />
+                                                                        <Setter Property="BorderBrush" Value="#55D13438" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                        <Setter Property="Background" Value="{StaticResource BrandSoftBrush}" />
+                                                                        <Setter Property="BorderBrush" Value="#55DB2777" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Error}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
                                                            Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
                                             </StackPanel>
                                         </DockPanel>
@@ -199,8 +449,11 @@
                     <Button DockPanel.Dock="Right" Content="{Binding L[history.clear]}" Command="{Binding ClearHistoryCommand}" VerticalAlignment="Top" />
                     <TextBlock Text="{Binding L[history.title]}" Style="{StaticResource PageTitle}" />
                 </DockPanel>
-                <TextBox DockPanel.Dock="Top" Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="10,6" Margin="0,0,0,12"
-                         AutomationProperties.Name="{Binding L[history.search]}" />
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBox Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="34,7,10,7"
+                             AutomationProperties.Name="{Binding L[history.search]}" />
+                    <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" Opacity="0.6" Margin="12,0,0,0" IsHitTestVisible="False" />
+                </Grid>
                 <Grid>
                     <TextBlock Text="{Binding L[history.empty]}" Style="{StaticResource Secondary}" Margin="2,0,0,0"
                                Visibility="{Binding HasHistory, Converter={StaticResource NotVisible}}" />
@@ -208,7 +461,7 @@
                         <ItemsControl ItemsSource="{Binding History}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type local:HistoryRow}">
-                                    <Border Style="{StaticResource Card}" Margin="0,0,4,8" Padding="14,10">
+                                    <Border Style="{StaticResource Card}" Margin="0,0,4,8" Padding="12,10">
                                         <Border.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="{Binding PlacementTarget.Tag.L[history.copyLink], RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -220,19 +473,50 @@
                                             <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=Window}" />
                                         </Border.Tag>
                                         <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="8" Margin="0,0,12,0" Background="{StaticResource BrandGradient}">
+                                                <TextBlock FontSize="18" Foreground="White" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+                                                            <Setter Property="Text" Value="&#xE768;" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsAudio}" Value="True">
+                                                                    <Setter Property="Text" Value="&#xE8D6;" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                                                 <Button Content="{Binding DataContext.L[downloads.open], RelativeSource={RelativeSource AncestorType=Window}}"
                                                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                         Visibility="{Binding FileExists, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
-                                                <Button Content="{Binding DataContext.L[downloads.showInFolder], RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        Command="{Binding DataContext.RevealCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                        Visibility="{Binding FileExists, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
+                                                <Button Command="{Binding DataContext.RevealCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        ToolTip="{Binding DataContext.L[downloads.showInFolder], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Visibility="{Binding FileExists, Converter={StaticResource Visible}}" Margin="0,0,6,0">
+                                                    <TextBlock Text="&#xE838;" Style="{StaticResource Glyph}" />
+                                                </Button>
                                                 <Button Content="{Binding DataContext.L[history.redownload], RelativeSource={RelativeSource AncestorType=Window}}"
                                                         Command="{Binding DataContext.RedownloadCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
                                             </StackPanel>
-                                            <StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Secondary}" Margin="0,2,0,0" />
+                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                    <Border Padding="8,0">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                                                                <Setter Property="Background" Value="#1FD13438" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                                        <Setter Property="Background" Value="#1F0F7B0F" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                </StackPanel>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -258,20 +542,47 @@
                             </DockPanel>
                             <TextBlock Text="{Binding L[settings.defaultFormat]}" Margin="0,0,0,4" />
                             <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding DefaultPreset}"
-                                      MinWidth="260" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                                      MinWidth="280" HorizontalAlignment="Left" Margin="0,0,0,12" />
                             <TextBlock Text="{Binding L[settings.filenameTemplate]}" Margin="0,0,0,4" />
                             <TextBox Text="{Binding Template, UpdateSourceTrigger=LostFocus}" />
-                            <TextBlock Text="{Binding L[settings.filenameHelp]}" Style="{StaticResource Secondary}" FontSize="12" Margin="0,4,0,0" />
+                            <TextBlock Text="{Binding L[settings.filenameHelp]}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="{Binding L[settings.subtitles]}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding L[settings.downloadOptions]}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding L[home.container]}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding ContainerChoices}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding DefaultContainer}"
+                                      MinWidth="280" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding L[settings.subtitles]}" Margin="0,0,0,4" />
                             <ComboBox ItemsSource="{Binding SubtitleChoices}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding Subtitles}"
-                                      MinWidth="260" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                                      MinWidth="280" HorizontalAlignment="Left" Margin="0,0,0,12" />
                             <TextBlock Text="{Binding L[settings.subtitleLanguage]}" Margin="0,0,0,4" />
-                            <TextBox Text="{Binding SubtitleLanguage, UpdateSourceTrigger=LostFocus}" Width="120" HorizontalAlignment="Left" />
+                            <TextBox Text="{Binding SubtitleLanguages, UpdateSourceTrigger=LostFocus}" Width="200" HorizontalAlignment="Left" />
+                            <TextBlock Text="{Binding L[settings.subtitleLanguageHelp]}" Style="{StaticResource Caption}" Margin="0,4,0,6" />
+                            <CheckBox Content="{Binding L[home.autoSubtitles]}" IsChecked="{Binding AutoSubtitles}" Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding L[home.sponsorBlock]}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding SponsorChoices}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding SponsorBlock}"
+                                      MinWidth="280" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                            <CheckBox Content="{Binding L[home.embedExtras]}" IsChecked="{Binding EmbedExtras}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[settings.network]}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding L[settings.cookies]}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding CookieChoices}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding CookiesBrowser}"
+                                      MinWidth="280" HorizontalAlignment="Left" />
+                            <TextBlock Text="{Binding L[settings.cookiesHelp]}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                            <TextBlock Text="{Binding L[settings.cookiesWindows]}" Style="{StaticResource Caption}" Margin="0,2,0,12" />
+                            <TextBlock Text="{Binding L[settings.speedLimit]}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding SpeedChoices}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding SpeedLimit}"
+                                      MinWidth="280" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding L[settings.proxy]}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding Proxy, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="{Binding L[settings.proxyHelp]}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
 
@@ -297,6 +608,7 @@
                                 </TextBlock>
                                 <TextBlock Text="{Binding Engine.Message}" Style="{StaticResource Secondary}" Margin="0,4,0,0" />
                                 <ProgressBar Height="4" Margin="0,8,0,0" Maximum="1" Value="{Binding Engine.Progress, Mode=OneWay, TargetNullValue=0}"
+                                             Foreground="{StaticResource BrandPinkBrush}"
                                              Visibility="{Binding Engine.IsWorking, Converter={StaticResource Visible}}" />
                             </StackPanel>
                         </DockPanel>
@@ -304,13 +616,24 @@
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="{Binding L[settings.about]}" Style="{StaticResource SectionTitle}" />
-                            <TextBlock Text="{Binding VersionText}" Margin="0,0,0,6" />
+                            <DockPanel Margin="0,0,0,12">
+                                <Image DockPanel.Dock="Left" Source="Assets/AppIcon.png" Width="48" Height="48" Margin="0,0,12,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L[app.name]}" FontSize="18" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding VersionText}" Style="{StaticResource Secondary}" />
+                                </StackPanel>
+                            </DockPanel>
                             <TextBlock Text="{Binding L[settings.aboutText]}" Style="{StaticResource Secondary}" Margin="0,0,0,10" />
                             <TextBlock Text="{Binding L[settings.legal]}" FontWeight="SemiBold" Margin="0,0,0,4" />
                             <TextBlock Text="{Binding L[notice.text]}" Style="{StaticResource Secondary}" Margin="0,0,0,10" />
+                            <TextBlock Margin="0,0,0,4">
+                                <Hyperlink Command="{Binding OpenSitesCommand}" Foreground="{StaticResource BrandPinkBrush}">
+                                    <Run Text="{Binding L[settings.supportedSites], Mode=OneWay}" />
+                                </Hyperlink>
+                            </TextBlock>
                             <TextBlock>
-                                <Hyperlink NavigateUri="https://github.com/satheez/fetchmark" RequestNavigate="Link_RequestNavigate">github.com/satheez/fetchmark</Hyperlink>
+                                <Hyperlink NavigateUri="https://github.com/satheez/fetchmark" RequestNavigate="Link_RequestNavigate"
+                                           Foreground="{StaticResource BrandPinkBrush}">github.com/satheez/fetchmark</Hyperlink>
                             </TextBlock>
                         </StackPanel>
                     </Border>
@@ -325,12 +648,11 @@
                     <TextBlock DockPanel.Dock="Top" Text="{Binding Info.Title}" Style="{StaticResource SectionTitle}" TextTrimming="CharacterEllipsis" />
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
                         <Button Content="{Binding L[playlist.selectAll]}" Command="{Binding SelectAllCommand}" Margin="0,0,6,0" />
-                        <Button Content="{Binding L[playlist.selectNone]}" Command="{Binding SelectNoneCommand}" Margin="0,0,12,0" />
-                        <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding SelectedPreset}" MinWidth="220" />
+                        <Button Content="{Binding L[playlist.selectNone]}" Command="{Binding SelectNoneCommand}" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
                         <Button Content="{Binding L[common.cancel]}" Command="{Binding ClosePlaylistCommand}" Margin="0,0,8,0" MinWidth="90" />
-                        <Button Content="{Binding L[home.download]}" Command="{Binding DownloadPlaylistCommand}" Style="{DynamicResource AccentButtonStyle}" MinWidth="110" />
+                        <Button Content="{Binding L[home.download]}" Command="{Binding DownloadPlaylistCommand}" Style="{StaticResource BrandButton}" MinWidth="110" />
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding PlaylistRows}">
@@ -349,7 +671,6 @@
                 </DockPanel>
             </Border>
         </Grid>
-
         <!-- The notice, once, before first use -->
         <Grid Grid.ColumnSpan="2" Background="#99000000" Visibility="{Binding ShowNotice, Converter={StaticResource Visible}}">
             <Border Style="{StaticResource Card}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Width="520" Padding="24">
@@ -361,7 +682,7 @@
                     <DockPanel>
                         <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding LanguageChoices}" DisplayMemberPath="Label" SelectedValuePath="Id"
                                   SelectedValue="{Binding Language}" MinWidth="130" />
-                        <Button Content="{Binding L[notice.continue]}" Command="{Binding AcceptNoticeCommand}" Style="{DynamicResource AccentButtonStyle}"
+                        <Button Content="{Binding L[notice.continue]}" Command="{Binding AcceptNoticeCommand}" Style="{StaticResource BrandButton}"
                                 HorizontalAlignment="Right" MinWidth="110" />
                     </DockPanel>
                 </StackPanel>

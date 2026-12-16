@@ -18,8 +18,8 @@ public static class Screenshots
         void Note(string s) { log.AppendLine(s); File.WriteAllText(Path.Combine(folder, "screenshots.log"), log.ToString()); }
         try
         {
-            window.Width = 1000;
-            window.Height = 660;
+            window.Width = 1080;
+            window.Height = 760;
             model.Language = "en";
             model.Theme = "light";
             model.Engine.ShowAsReady("2026.12.01");
@@ -27,9 +27,18 @@ public static class Screenshots
             model.AcceptNoticeCommand.Execute(null);
             AddSamples(model);
 
+            // The welcome page first, before a link is pasted
+            model.Page = 0;
+            await Settle(window);
+            Save(window, Path.Combine(folder, "windows-home.png"), false);
+            Note("✓ windows-home.png");
+
+            model.Url = DemoVideo.Url!;
+            model.Info = DemoVideo;
             var shots = new (int Page, string Language, string Theme, string File)[]
             {
                 (0, "en", "light", "windows-download.png"),
+                (0, "en", "dark", "windows-download-dark.png"),
                 (1, "en", "light", "windows-downloads.png"),
                 (2, "en", "light", "windows-history.png"),
                 (3, "en", "light", "windows-settings.png"),
@@ -81,21 +90,28 @@ public static class Screenshots
         png.Save(stream);
     }
 
+    static readonly VideoInfo DemoVideo = new(false, "aqz-KE-bpKQ", "Big Buck Bunny (open movie, CC BY 3.0)", "Blender Foundation", 635, null,
+                                              "https://www.youtube.com/watch?v=aqz-KE-bpKQ", ["de", "en", "fr", "ta"], 2160, []);
+
+    static DownloadItem Sample(MainViewModel model, string url, string title, string preset, Func<DownloadRequest, DownloadRequest>? change = null)
+    {
+        var p = model.Shared.Presets.Find(preset);
+        var request = new DownloadRequest(url, p.Id, "", "");
+        return new DownloadItem(title, p, change == null ? request : change(request));
+    }
+
     static void AddSamples(MainViewModel model)
     {
-        var presets = model.Shared.Presets;
-        model.Url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
-        model.Info = new VideoInfo(false, "jNQXAC9IVRw", "Me at the zoo", "jawed", 19, null,
-                                   "https://www.youtube.com/watch?v=jNQXAC9IVRw", ["en"], []);
-
-        var done = new DownloadItem("https://youtu.be/a", "Tamil cooking: filter coffee at home", presets.Find("video-1080"), true)
-            { State = DownloadState.Done, Fraction = 1 };
-        var failed = new DownloadItem("https://youtu.be/b", "Members-only live stream", presets.Find("video-best"), true)
-            { State = DownloadState.Failed, Error = model.L["error.private"], ErrorKind = "private" };
-        var audio = new DownloadItem("https://youtu.be/c", "Evening raga, live in Chennai", presets.Find("audio-mp3"), true)
-            { State = DownloadState.Downloading, Fraction = 0.38 };
-        var video = new DownloadItem("https://youtu.be/d", "A walk through Jaffna market", presets.Find("video-best"), true)
-            { State = DownloadState.Downloading, Fraction = 0.72 };
+        var done = Sample(model, "https://youtu.be/a", "Tamil cooking: filter coffee at home", "video-1080",
+                          r => r with { Subtitles = "embed", SubtitleLanguages = "en,ta" });
+        done.State = DownloadState.Done; done.Fraction = 1;
+        var failed = Sample(model, "https://youtu.be/b", "Members-only live stream", "video-best");
+        failed.State = DownloadState.Failed; failed.Error = model.L["error.private"]; failed.ErrorKind = "private";
+        var audio = Sample(model, "https://youtu.be/c", "Evening raga, live in Chennai", "audio-mp3");
+        audio.State = DownloadState.Downloading; audio.Fraction = 0.38;
+        var video = Sample(model, "https://youtu.be/d", "A walk through Jaffna market", "video-2160",
+                           r => r with { Container = "mkv", SectionStart = "1:00", SectionEnd = "2:30" });
+        video.State = DownloadState.Downloading; video.Fraction = 0.72;
         foreach (var i in new[] { done, failed, audio, video })
         {
             model.Queue.Describe(i);
@@ -111,7 +127,7 @@ public static class Screenshots
                      ("How to make kothu roti", "video-best"),
                  })
         {
-            var item = new DownloadItem("https://youtu.be/x", title, presets.Find(preset), true) { Path = "" };
+            var item = Sample(model, "https://youtu.be/x", title, preset);
             model.AddToHistory(item, "done");
         }
         model.RaiseCounts();

@@ -12,3 +12,9 @@ The first version, for Mac and Windows.
 - History you can search, with Open, Show in folder and Download again.
 - English and Tamil, light and dark.
 - Fetches yt-dlp, FFmpeg and Deno on first launch, checks their checksums, and updates them from Settings.
+- Works with YouTube and more than a thousand other sites, listed on the Download page.
+- More choices: 4K, 1440p and 360p, a "plays anywhere" H.264 option, MP4 or MKV, and audio as Opus, FLAC or WAV. Only the qualities a video has are shown.
+- Subtitles in several languages, added to the video or saved as .srt, with or without auto-generated ones.
+- Download part of a video, mark or cut sponsored segments, and add the cover picture, chapters and details to the file.
+- Settings for using your browser's sign-in, a speed limit and a proxy.
+- A new logo and a redesigned look on both Mac and Windows.

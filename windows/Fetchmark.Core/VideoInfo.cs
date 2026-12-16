@@ -8,7 +8,8 @@ public sealed record PlaylistEntry(string Id, string Title, string Url, double? 
 /// <summary>What `yt-dlp --dump-single-json --flat-playlist` says about a link.
 /// The same cases are in shared/tests/info-cases.json.</summary>
 public sealed record VideoInfo(bool IsPlaylist, string Id, string Title, string? Channel, double? Duration,
-                               string? Thumbnail, string? Url, List<string> SubtitleLanguages, List<PlaylistEntry> Entries)
+                               string? Thumbnail, string? Url, List<string> SubtitleLanguages, int? MaxHeight,
+                               List<PlaylistEntry> Entries)
 {
     public static VideoInfo Parse(string json)
     {
@@ -57,6 +58,15 @@ public sealed record VideoInfo(bool IsPlaylist, string Id, string Title, string?
                 entries.Add(new PlaylistEntry(id, Str(e, "title") ?? id, url, Num(e, "duration")));
             }
         }
+        int? maxHeight = null;
+        if (j.TryGetProperty("formats", out var formats) && formats.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var f in formats.EnumerateArray())
+            {
+                if (Num(f, "height") is not double h || Str(f, "vcodec") == "none") continue;
+                maxHeight = Math.Max(maxHeight ?? 0, (int)h);
+            }
+        }
         return new VideoInfo(
             isPlaylist,
             Str(j, "id") ?? "",
@@ -66,6 +76,7 @@ public sealed record VideoInfo(bool IsPlaylist, string Id, string Title, string?
             thumb,
             Str(j, "webpage_url") ?? Str(j, "original_url"),
             langs.OrderBy(l => l, StringComparer.Ordinal).ToList(),
+            maxHeight,
             entries);
     }
 }

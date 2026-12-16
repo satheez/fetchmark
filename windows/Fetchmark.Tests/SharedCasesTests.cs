@@ -81,15 +81,41 @@ public class SharedCasesTests
         foreach (var c in all.GetProperty("download").EnumerateArray())
         {
             var i = c.GetProperty("input");
-            var r = new DownloadRequest(S(i, "url")!, S(i, "preset")!, S(i, "folder")!, S(i, "template")!,
-                                        S(i, "subtitles")!, S(i, "subtitleLanguage")!, i.GetProperty("noPlaylist").GetBoolean());
+            var r = new DownloadRequest(S(i, "url")!, S(i, "preset")!, S(i, "folder")!, S(i, "template")!)
+            {
+                Container = S(i, "container")!,
+                Subtitles = S(i, "subtitles")!,
+                SubtitleLanguages = S(i, "subtitleLanguages")!,
+                AutoSubtitles = i.GetProperty("autoSubtitles").GetBoolean(),
+                SectionStart = S(i, "sectionStart")!,
+                SectionEnd = S(i, "sectionEnd")!,
+                SponsorBlock = S(i, "sponsorBlock")!,
+                EmbedExtras = i.GetProperty("embedExtras").GetBoolean(),
+                CookiesBrowser = S(i, "cookiesBrowser")!,
+                SpeedLimit = S(i, "speedLimit")!,
+                Proxy = S(i, "proxy")!,
+                NoPlaylist = i.GetProperty("noPlaylist").GetBoolean(),
+            };
             Assert.Equal(L(c, "expect"), builder.Download(r, S(i, "ffmpeg")!, S(i, "deno")));
         }
         foreach (var c in all.GetProperty("info").EnumerateArray())
         {
             var i = c.GetProperty("input");
-            Assert.Equal(L(c, "expect"), builder.Info(S(i, "url")!, S(i, "deno"), i.GetProperty("noPlaylist").GetBoolean()));
+            Assert.Equal(L(c, "expect"), builder.Info(S(i, "url")!, S(i, "deno"), i.GetProperty("noPlaylist").GetBoolean(),
+                                                      S(i, "cookiesBrowser"), S(i, "proxy")));
         }
+        foreach (var c in all.GetProperty("sections").EnumerateArray())
+        {
+            var got = ArgumentBuilder.GetSection(S(c, "start"), S(c, "end"));
+            var want = S(c, "expect") switch { null => Section.Whole, "invalid" => Section.Invalid, var spec => new Section("range", spec) };
+            Assert.Equal(want, got);
+        }
+        foreach (var c in all.GetProperty("subtitleLanguages").EnumerateArray())
+            Assert.Equal(S(c, "expect"), ArgumentBuilder.CleanLanguages(S(c, "input")));
+        foreach (var c in all.GetProperty("speedLimits").EnumerateArray())
+            Assert.Equal(S(c, "expect"), ArgumentBuilder.CleanSpeed(S(c, "input")));
+        foreach (var c in all.GetProperty("proxies").EnumerateArray())
+            Assert.Equal(S(c, "expect"), ArgumentBuilder.CleanProxy(S(c, "input")));
     }
 
     [Fact]
@@ -107,6 +133,7 @@ public class SharedCasesTests
             Assert.Equal(S(e, "thumbnail"), got.Thumbnail);
             Assert.Equal(S(e, "url"), got.Url);
             Assert.Equal(L(e, "subtitleLanguages"), got.SubtitleLanguages);
+            Assert.Equal(e.GetProperty("maxHeight").ValueKind == JsonValueKind.Number ? e.GetProperty("maxHeight").GetInt32() : null, got.MaxHeight);
             var entries = e.GetProperty("entries").EnumerateArray()
                 .Select(x => new PlaylistEntry(S(x, "id")!, S(x, "title")!, S(x, "url")!, D(x, "duration"))).ToList();
             Assert.Equal(entries, got.Entries);
@@ -119,7 +146,11 @@ public class SharedCasesTests
         var en = files.Strings["en"];
         var ta = files.Strings["ta"];
         Assert.Equal(en.Keys.OrderBy(k => k), ta.Keys.OrderBy(k => k));
-        foreach (var p in files.Presets.Presets) Assert.True(en.ContainsKey(p.Label), p.Label);
+        foreach (var p in files.Presets.Presets)
+        {
+            Assert.True(en.ContainsKey(p.Label), p.Label);
+            if (p.Help != null) Assert.True(en.ContainsKey(p.Help), p.Help);
+        }
         Assert.Equal("Download 3", new Strings(files.Strings, "en").T("playlist.download", ("count", "3")));
         Assert.NotEqual("nav.download", new Strings(files.Strings, "ta").T("nav.download"));
         Assert.Equal("en", new Strings(files.Strings, "xx").Language);

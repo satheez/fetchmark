@@ -10,20 +10,26 @@ public sealed class DownloadItem : Observable
 {
     DownloadState state = DownloadState.Queued;
     double? fraction;
-    string detail = "", error = "", path = "", errorKind = "";
+    string detail = "", error = "", path = "", errorKind = "", stateText = "", summary = "";
     string title;
 
-    public DownloadItem(string url, string title, Preset preset, bool noPlaylist)
+    public DownloadItem(string title, Preset preset, DownloadRequest request)
     {
-        Url = url;
         this.title = title;
         Preset = preset;
-        NoPlaylist = noPlaylist;
+        Request = request;
     }
 
-    public string Url { get; }
+    /// <summary>The choices made for this download. The folder and network settings are added when it starts.</summary>
+    public DownloadRequest Request { get; }
+    public string Url => Request.Url;
     public Preset Preset { get; }
-    public bool NoPlaylist { get; }
+    public bool NoPlaylist => Request.NoPlaylist;
+    /// <summary>A part of a video comes as one file; a whole video as separate picture and sound.</summary>
+    public int ExpectedParts => ArgumentBuilder.GetSection(Request.SectionStart, Request.SectionEnd).IsRange ? 1 : Preset.ExpectedParts;
+    public string StateText { get => stateText; set => Set(ref stateText, value); }
+    public string Summary { get => summary; set => Set(ref summary, value); }
+    public bool IsAudio => Preset.IsAudio;
     public string Title { get => title; set => Set(ref title, value); }
     public int FinishedParts { get; set; }
     public ProcessRunner? Runner { get; set; }
@@ -34,7 +40,7 @@ public sealed class DownloadItem : Observable
         set
         {
             if (!Set(ref state, value)) return;
-            Raise(nameof(IsActive)); Raise(nameof(IsDone)); Raise(nameof(CanRetry)); Raise(nameof(IsIndeterminate)); Raise(nameof(ShowsProgress));
+            Raise(nameof(IsActive)); Raise(nameof(IsDone)); Raise(nameof(IsFailed)); Raise(nameof(CanRetry)); Raise(nameof(IsIndeterminate)); Raise(nameof(ShowsProgress));
         }
     }
 
@@ -47,6 +53,7 @@ public sealed class DownloadItem : Observable
 
     public bool IsActive => State is DownloadState.Queued or DownloadState.Starting or DownloadState.Downloading or DownloadState.Processing;
     public bool IsDone => State == DownloadState.Done;
+    public bool IsFailed => State is DownloadState.Failed or DownloadState.Cancelled;
     public bool CanRetry => State is DownloadState.Failed or DownloadState.Cancelled;
     public bool HasError => Error.Length > 0;
     public bool NeedsEngineUpdate => ErrorKind == "engineOutdated" && State == DownloadState.Failed;
@@ -63,9 +70,9 @@ public sealed class DownloadQueue(MainViewModel app)
 
     public int ActiveCount => Items.Count(i => i.IsActive);
 
-    public DownloadItem Add(string url, string title, Preset preset, bool noPlaylist)
+    public DownloadItem Add(string title, Preset preset, DownloadRequest request)
     {
-        var item = new DownloadItem(url, title, preset, noPlaylist);
+        var item = new DownloadItem(title, preset, request);
         Items.Insert(0, item);
         Describe(item);
         Pump();
@@ -124,8 +131,14 @@ public sealed class DownloadQueue(MainViewModel app)
         try { AppPaths.Ensure(folder); }
         catch (Exception e) { Fail(item, "unknown", app.L.T("error.unknown", ("detail", e.Message)), ""); Pump(); return; }
 
-        var request = new DownloadRequest(item.Url, item.Preset.Id, folder, app.Settings.Template,
-                                          app.Settings.Subtitles, app.Settings.SubtitleLanguage, item.NoPlaylist);
+        var request = item.Request with
+        {
+            Folder = folder,
+            Template = app.Settings.Template,
+            CookiesBrowser = app.Settings.CookiesBrowser,
+            SpeedLimit = app.Settings.SpeedLimit,
+            Proxy = app.Settings.Proxy,
+        };
         var args = app.Arguments.Download(request, engine.Folder, engine.DenoPath);
         var ui = Application.Current.Dispatcher;
         var runner = new ProcessRunner(engine.YtDlp, args, engine.Folder)
@@ -174,15 +187,19 @@ public sealed class DownloadQueue(MainViewModel app)
                 if (u.Status == "finished")
                 {
                     item.FinishedParts++;
-                    item.Fraction = ProgressParser.Overall(item.FinishedParts, null, item.Preset.ExpectedParts) ?? item.Fraction;
+                    item.Fraction = ProgressParser.Overall(item.FinishedParts, null, item.ExpectedParts) ?? item.Fraction;
                     break;
                 }
-                item.State = DownloadState.Downloading;
-                item.Fraction = ProgressParser.Overall(item.FinishedParts, u.Fraction, item.Preset.ExpectedParts);
+                if (item.State != DownloadState.Downloading)
+                {
+                    item.State = DownloadState.Downloading;
+                    Describe(item);
+                }
+                item.Fraction = ProgressParser.Overall(item.FinishedParts, u.Fraction, item.ExpectedParts);
                 var parts = new List<string>();
                 if (u.Speed is { } s) parts.Add(Formatting.Speed(s));
                 if (u.Eta is { } eta) parts.Add(app.L.T("downloads.timeLeft", ("time", Formatting.Duration(eta))));
-                item.Detail = parts.Count > 0 ? string.Join(" · ", parts) : app.L["downloads.downloading"];
+                item.Detail = string.Join(" · ", parts);
                 break;
         }
     }
@@ -196,7 +213,14 @@ public sealed class DownloadQueue(MainViewModel app)
         if (kind != "engineMissing") app.AddToHistory(item, "failed");
     }
 
-    public void Describe(DownloadItem item) => item.Detail = item.State switch
+    public void Describe(DownloadItem item)
+    {
+        item.StateText = StateLabel(item.State);
+        item.Summary = app.SummaryOf(item);
+        if (item.State != DownloadState.Downloading) item.Detail = "";
+    }
+
+    string StateLabel(DownloadState state) => state switch
     {
         DownloadState.Queued => app.L["downloads.queued"],
         DownloadState.Starting => app.L["downloads.starting"],

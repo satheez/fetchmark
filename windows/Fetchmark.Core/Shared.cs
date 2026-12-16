@@ -3,18 +3,30 @@ using System.Text.Json.Serialization;
 
 namespace Fetchmark.Core;
 
-public sealed record Preset(string Id, string Kind, string Label, string Format, List<string> Args)
+public sealed record Preset(string Id, string Kind, string Label, string Format, List<string> Args,
+                            string? Help = null, int? Height = null, bool? Thumbnail = null)
 {
     [JsonIgnore] public bool IsAudio => Kind == "audio";
+    /// <summary>False when the file type can't hold a cover picture.</summary>
+    [JsonIgnore] public bool CanEmbedThumbnail => Thumbnail ?? true;
+    /// <summary>Hides 4K for a 1080p video, and so on. Unknown heights show everything.</summary>
+    public bool Fits(int? maxHeight) => Height is not int h || maxHeight is not int m || h <= m;
     /// <summary>Video downloads come as two files (video, then audio) that FFmpeg joins.</summary>
     [JsonIgnore] public int ExpectedParts => IsAudio ? 1 : 2;
 }
 
-public sealed record PresetFile(int Version, string Default, List<Preset> Presets)
+public sealed record PresetOptions(List<string> Subtitles, List<string> SponsorBlock, List<string> CookieBrowsers, List<string> SpeedLimits);
+
+public sealed record PresetFile(int Version, string Default, List<string> Containers, List<Preset> Presets, PresetOptions Options)
 {
+    [JsonIgnore] public List<Preset> Video => Presets.Where(p => !p.IsAudio).ToList();
+    [JsonIgnore] public List<Preset> Audio => Presets.Where(p => p.IsAudio).ToList();
+
     public Preset Find(string id) =>
         Presets.FirstOrDefault(p => p.Id == id) ?? Presets.FirstOrDefault(p => p.Id == Default) ?? Presets[0];
 }
+
+public sealed record SitesSpec(string ListUrl, List<string> Popular);
 
 public sealed record ProgressSpec(string ProgressPrefix, string DonePrefix, string ProgressTemplate, string DonePrint,
                                   List<string> Postprocessors, string DefaultTemplate);
@@ -36,6 +48,7 @@ public sealed class SharedFiles
     public required ProgressSpec Progress { get; init; }
     public required ErrorRules Errors { get; init; }
     public required EngineSpec Engine { get; init; }
+    public required SitesSpec Sites { get; init; }
     public required Dictionary<string, Dictionary<string, string>> Strings { get; init; }
 
     public static SharedFiles Load(string dir)
@@ -56,6 +69,7 @@ public sealed class SharedFiles
             Progress = Read<ProgressSpec>("progress.json"),
             Errors = Read<ErrorRules>("errors.json"),
             Engine = Read<EngineSpec>("engine.json"),
+            Sites = Read<SitesSpec>("sites.json"),
             Strings = strings,
         };
     }

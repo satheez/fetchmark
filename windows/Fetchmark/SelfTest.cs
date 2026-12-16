@@ -61,38 +61,58 @@ public static class SelfTest
         var parser = new ProgressParser(files.Progress);
         var classifier = new ErrorClassifier(files.Errors);
 
-        var info = await ProcessRunner.Run(engine.YtDlp, builder.Info(url, engine.DenoPath, true), engine.Folder);
-        if (info.Status != 0)
+        // A YouTube video as audio, and a part of an archive.org film as MKV, with the extras added.
+        var checks = new[]
         {
-            Note($"! info: yt-dlp stopped ({classifier.Classify(info.Error).Kind}): {ErrorClassifier.Detail(info.Error)}");
-            return strict ? 1 : 0;
-        }
-        var video = VideoInfo.Parse(info.Output);
-        Note($"✓ info: {video.Title} ({Formatting.Duration(video.Duration)}), subtitles: {string.Join(", ", video.SubtitleLanguages.Take(5))}");
-
-        var saveTo = AppPaths.Ensure(Path.Combine(folder, "downloads"));
-        var request = new DownloadRequest(url, "audio-m4a", saveTo, files.Progress.DefaultTemplate, "off", "en", true);
-        string? done = null;
-        var lines = 0;
-        var runner = new ProcessRunner(engine.YtDlp, builder.Download(request, engine.Folder, engine.DenoPath), engine.Folder)
-        {
-            OnOutputLine = line =>
+            new DownloadRequest(url, "audio-m4a", "", files.Progress.DefaultTemplate) { EmbedExtras = true },
+            new DownloadRequest("https://archive.org/details/BigBuckBunny_124", "video-360", "", "%(title).60s [%(id)s].%(ext)s")
             {
-                switch (parser.Parse(line))
-                {
-                    case ProgressEvent.Done d: done = d.Path; break;
-                    case ProgressEvent.Progress: Interlocked.Increment(ref lines); break;
-                }
+                Container = "mkv", SectionStart = "0:20", SectionEnd = "0:30", EmbedExtras = true,
             },
         };
-        var status = await runner.Start();
-        if (status != 0)
+        var failures = 0;
+        foreach (var check in checks)
         {
-            Note($"! download: yt-dlp stopped ({classifier.Classify(runner.Error).Kind}): {ErrorClassifier.Detail(runner.Error)}");
-            return strict ? 1 : 0;
+            if (!await RunCheck(check)) failures++;
         }
-        if (done == null || !File.Exists(done)) { Note("✗ download finished but no file was reported"); return 1; }
-        Note($"✓ download: {Path.GetFileName(done)}, {new FileInfo(done).Length} bytes, {lines} progress lines");
-        return 0;
+        return strict && failures > 0 ? 1 : 0;
+
+        async Task<bool> RunCheck(DownloadRequest check)
+        {
+            var info = await ProcessRunner.Run(engine.YtDlp, builder.Info(check.Url, engine.DenoPath, true), engine.Folder);
+            if (info.Status != 0)
+            {
+                Note($"! info {check.Url}: yt-dlp stopped ({classifier.Classify(info.Error).Kind}): {ErrorClassifier.Detail(info.Error)}");
+                return false;
+            }
+            var video = VideoInfo.Parse(info.Output);
+            Note($"✓ info: {video.Title} ({Formatting.Duration(video.Duration)}), up to {video.MaxHeight?.ToString() ?? "?"}p, " +
+                 $"subtitles: {string.Join(", ", video.SubtitleLanguages.Take(5))}");
+
+            var saveTo = AppPaths.Ensure(Path.Combine(folder, "downloads"));
+            var request = check with { Folder = saveTo };
+            string? done = null;
+            var lines = 0;
+            var runner = new ProcessRunner(engine.YtDlp, builder.Download(request, engine.Folder, engine.DenoPath), engine.Folder)
+            {
+                OnOutputLine = line =>
+                {
+                    switch (parser.Parse(line))
+                    {
+                        case ProgressEvent.Done d: done = d.Path; break;
+                        case ProgressEvent.Progress: Interlocked.Increment(ref lines); break;
+                    }
+                },
+            };
+            var status = await runner.Start();
+            if (status != 0)
+            {
+                Note($"! download {request.PresetId}: yt-dlp stopped ({classifier.Classify(runner.Error).Kind}): {ErrorClassifier.Detail(runner.Error)}");
+                return false;
+            }
+            if (done == null || !File.Exists(done)) { Note("✗ download finished but no file was reported"); return false; }
+            Note($"✓ download {request.PresetId}: {Path.GetFileName(done)}, {new FileInfo(done).Length} bytes, {lines} progress lines");
+            return true;
+        }
     }
 }
