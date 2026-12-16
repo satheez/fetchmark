@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-16)
 
 The first version, for Mac and Windows.
 
@@ -18,3 +18,11 @@ The first version, for Mac and Windows.
 - Download part of a video, mark or cut sponsored segments, and add the cover picture, chapters and details to the file.
 - Settings for using your browser's sign-in, a speed limit and a proxy.
 - A new logo and a redesigned look on both Mac and Windows.
+- The quality list shows each quality with its frame rate, like 4K · 60 fps, and the audio quality of the source.
+- A moving picture shows the video details coming from the site to your computer while they load.
+- Pasting a new link while one is loading stops the old one and loads the new one.
+- Links from sites that yt-dlp doesn't support are turned away before anything is fetched.
+- After 60 lookups in a minute, Paste and Get info pause for a minute.
+- The link box empties after you start a download, so the next link is ready to paste.
+- Downloads show each video's length and size, and you can remove any of them.
+- History is grouped by day.
