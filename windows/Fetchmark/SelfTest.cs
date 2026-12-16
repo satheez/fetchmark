@@ -53,6 +53,12 @@ public static class SelfTest
         }
         if (!ok) return 1;
 
+        // Parts of videos and some sites are fetched by ffmpeg itself, so it has to open https links.
+        var protocols = await ProcessRunner.Run(Path.Combine(engine.Folder, "ffmpeg.exe"), ["-hide_banner", "-protocols"]);
+        var https = protocols.Output.Split('\n').Any(l => l.Trim() == "https");
+        Note((https ? "✓" : "✗") + " ffmpeg https support");
+        if (!https) return 1;
+
         // YouTube often blocks data-centre computers, so these steps report but don't fail the test,
         // unless FETCHMARK_SELFTEST_STRICT=1.
         var strict = Environment.GetEnvironmentVariable("FETCHMARK_SELFTEST_STRICT") == "1";
@@ -108,6 +114,7 @@ public static class SelfTest
             if (status != 0)
             {
                 Note($"! download {request.PresetId}: yt-dlp stopped ({classifier.Classify(runner.Error).Kind}): {ErrorClassifier.Detail(runner.Error)}");
+                Note(string.Join("\n", runner.Error.Split('\n').TakeLast(25)));
                 return false;
             }
             if (done == null || !File.Exists(done)) { Note("✗ download finished but no file was reported"); return false; }

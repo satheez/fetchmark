@@ -49,6 +49,13 @@ enum SelfTest {
         }
         guard ok else { return 1 }
 
+        // Parts of videos and some sites are fetched by ffmpeg itself, so it has to open https links.
+        if let r = try? await ProcessRunner.run(engine.folder.appendingPathComponent("ffmpeg"), ["-hide_banner", "-protocols"]) {
+            let https = r.output.components(separatedBy: "\n").contains { $0.trimmingCharacters(in: .whitespaces) == "https" }
+            note((https ? "✓" : "✗") + " ffmpeg https support")
+            if !https { return 1 }
+        }
+
         // YouTube often blocks data-centre computers, so these steps report but don't fail the test,
         // unless FETCHMARK_SELFTEST_STRICT=1.
         let strict = ProcessInfo.processInfo.environment["FETCHMARK_SELFTEST_STRICT"] == "1"
@@ -91,6 +98,7 @@ enum SelfTest {
                     note("✓ downloaded \(URL(fileURLWithPath: path).lastPathComponent), \(size / 1024) KB, \(updates) progress lines")
                 } else {
                     note("! download failed for \(request.url) (\(classifier.classify(d.error).kind)): \(ErrorClassifier.detail(from: d.error))")
+                    note(d.error.components(separatedBy: "\n").suffix(25).joined(separator: "\n"))
                     failed = true
                 }
             } catch {

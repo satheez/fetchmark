@@ -108,7 +108,12 @@ public sealed class ArgumentBuilder(PresetFile presets, ProgressSpec progress)
         a.AddRange(["-P", r.Folder, "-o", SafeTemplate(r.Template), "-f", preset.Format]);
         a.AddRange(preset.Args);
         if (!preset.IsAudio)
-            a.AddRange(["--merge-output-format", presets.Containers.Contains(r.Container) ? r.Container : presets.Containers[0]]);
+        {
+            // A site may offer one file that needs no merging, so MKV is also asked for by remuxing (it holds any codec).
+            var container = presets.Containers.Contains(r.Container) ? r.Container : presets.Containers[0];
+            a.AddRange(["--merge-output-format", container]);
+            if (container == "mkv") a.AddRange(["--remux-video", "mkv"]);
+        }
         var subs = new List<string> { "--write-subs" };
         if (r.AutoSubtitles) subs.Add("--write-auto-subs");
         subs.AddRange(["--sub-langs", CleanLanguages(r.SubtitleLanguages)]);

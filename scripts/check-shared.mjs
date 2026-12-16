@@ -169,7 +169,12 @@ function downloadArgs(i) {
   a.push(...networkArgs(i));
   if (i.noPlaylist) a.push("--no-playlist");
   a.push("-P", i.folder, "-o", safeTemplate(i.template), "-f", preset.format, ...preset.args);
-  if (video) a.push("--merge-output-format", presets.containers.includes(i.container) ? i.container : presets.containers[0]);
+  if (video) {
+    // A site may offer one file that needs no merging, so MKV is also asked for by remuxing (it holds any codec).
+    const container = presets.containers.includes(i.container) ? i.container : presets.containers[0];
+    a.push("--merge-output-format", container);
+    if (container === "mkv") a.push("--remux-video", "mkv");
+  }
   const subs = ["--write-subs", ...(i.autoSubtitles ? ["--write-auto-subs"] : []), "--sub-langs", cleanLanguages(i.subtitleLanguages)];
   if (i.subtitles === "embed" && video) a.push(...subs, "--embed-subs");
   if (i.subtitles === "srt") a.push(...subs, "--convert-subs", "srt");

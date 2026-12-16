@@ -122,7 +122,10 @@ public struct ArgumentBuilder: Sendable {
         a += ["-P", r.folder, "-o", safeTemplate(r.template), "-f", preset.format]
         a += preset.args
         if !preset.isAudio {
-            a += ["--merge-output-format", presets.containers.contains(r.container) ? r.container : presets.containers[0]]
+            // A site may offer one file that needs no merging, so MKV is also asked for by remuxing (it holds any codec).
+            let container = presets.containers.contains(r.container) ? r.container : presets.containers[0]
+            a += ["--merge-output-format", container]
+            if container == "mkv" { a += ["--remux-video", "mkv"] }
         }
         var subs = ["--write-subs"]
         if r.autoSubtitles { subs.append("--write-auto-subs") }
