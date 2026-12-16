@@ -66,7 +66,7 @@ struct DownloadRow: View {
         switch item.state {
         case .downloading: ProgressView(value: item.fraction ?? 0).tint(Brand.pink)
         case .starting, .processing: ProgressView().progressViewStyle(.linear).tint(Brand.pink)
-        case .queued: ProgressView(value: 0)
+        case .queued: Capsule().fill(Color.primary.opacity(0.08)).frame(height: 5)
         default: Color.clear
         }
     }

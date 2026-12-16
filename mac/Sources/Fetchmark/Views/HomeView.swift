@@ -376,7 +376,7 @@ struct ChoicesView: View {
                         }
                         .pickerStyle(.menu)
                         .labelsHidden()
-                        .frame(width: 150)
+                        .frame(width: 210)
                     }
                 }
                 Spacer(minLength: 0)
