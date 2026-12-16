@@ -112,6 +112,8 @@
   "home.step1": "Copy a video or playlist link",
   "home.step2": "Choose the quality, or just the audio",
   "home.step3": "Find it in your folder when it's done",
+  "home.kind": "Save as",
+  "home.resolutionHelp": "The best quality up to this size",
   "home.kindVideo": "Video",
   "home.kindAudio": "Audio only",
   "home.quality": "Quality",

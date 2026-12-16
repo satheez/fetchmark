@@ -203,6 +203,7 @@ struct HomeView: View {
                     }
                 }
             }
+            Divider()
             ChoicesView(choices: binding, info: info, allowSection: true)
             Divider()
             footer(title: model.t("home.download"), icon: "arrow.down.circle.fill") {
@@ -229,6 +230,7 @@ struct HomeView: View {
                     Text(model.t("home.playlistFound", ["count": "\(info.entries.count)"]))
                 }
             }
+            Divider()
             ChoicesView(choices: binding, info: info, allowSection: false)
             Divider()
             footer(title: model.t("home.choosePlaylist"), icon: "checklist") { showPlaylist = true }
@@ -348,26 +350,46 @@ struct ChoicesView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Picker("", selection: Binding(get: { preset.isAudio }, set: switchKind)) {
-                Label(model.t("home.kindVideo"), systemImage: "film").tag(false)
-                Label(model.t("home.kindAudio"), systemImage: "music.note").tag(true)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 16) {
+                field("home.kind") {
+                    Picker("", selection: Binding(get: { preset.isAudio }, set: switchKind)) {
+                        Text(model.t("home.kindVideo")).tag(false)
+                        Text(model.t("home.kindAudio")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 230)
+                }
+                field(preset.isAudio ? "home.audioFormat" : "home.quality") {
+                    Picker("", selection: Binding(get: { choices.preset }, set: choose)) {
+                        ForEach(tiles) { p in Text(model.t(p.label)).tag(p.id) }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(width: 250)
+                }
+                if !preset.isAudio {
+                    field("home.format") {
+                        Picker("", selection: $choices.container) {
+                            ForEach(model.shared.presets.containers, id: \.self) { Text(model.t("container.\($0)")).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .frame(width: 150)
+                    }
+                }
+                Spacer(minLength: 0)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 300)
 
-            Text(model.t(preset.isAudio ? "home.audioFormat" : "home.quality"))
-                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 10) {
-                let wide = tiles.filter { $0.help != nil }
-                let compact = tiles.filter { $0.help == nil }
-                if !wide.isEmpty { tileGrid(wide, columns: min(wide.count, 3)) }
-                if !compact.isEmpty { tileGrid(compact, columns: max(compact.count, 4)) }
-            }
+            // Always one line tall, so the page doesn't jump when the quality changes.
+            Label(preset.help.map { model.t($0) } ?? model.t("home.resolutionHelp"), systemImage: "info.circle")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
 
             DisclosureGroup(isExpanded: $showOptions) {
-                options.padding(.top, 10)
+                options.padding(.top, 12)
             } label: {
                 Label(model.t("home.options"), systemImage: "slider.horizontal.3").font(.headline)
                     .contentShape(Rectangle())
@@ -376,38 +398,20 @@ struct ChoicesView: View {
         }
     }
 
-    /// Tiles in rows of equal height and equal width, so every edge lines up.
-    private func tileGrid(_ items: [Preset], columns: Int) -> some View {
-        let rows = stride(from: 0, to: items.count, by: columns).map { Array(items[$0..<min($0 + columns, items.count)]) }
-        return Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 10) {
-            ForEach(rows.indices, id: \.self) { r in
-                GridRow {
-                    ForEach(rows[r]) { p in
-                        ChoiceTile(title: model.t(p.label), note: p.help.map { model.t($0) }, selected: choices.preset == p.id) {
-                            choices.preset = p.id
-                            if p.isAudio && choices.subtitles == "embed" { choices.subtitles = "off" }
-                        }
-                        .frame(maxHeight: .infinity)
-                    }
-                    ForEach(0..<(columns - rows[r].count), id: \.self) { _ in
-                        Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
-                    }
-                }
-            }
+    private func field<Content: View>(_ key: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.t(key)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            content()
         }
+    }
+
+    private func choose(_ id: String) {
+        choices.preset = id
+        if model.shared.presets.preset(id: id).isAudio && choices.subtitles == "embed" { choices.subtitles = "off" }
     }
 
     private var options: some View {
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
-            if !preset.isAudio {
-                GridRow {
-                    rowLabel("home.container", "doc")
-                    Picker("", selection: $choices.container) {
-                        ForEach(model.shared.presets.containers, id: \.self) { Text(model.t("container.\($0)")).tag($0) }
-                    }
-                    .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 380)
-                }
-            }
             GridRow(alignment: .top) {
                 rowLabel("home.subtitles", "captions.bubble")
                 subtitles
@@ -423,7 +427,7 @@ struct ChoicesView: View {
                 Picker("", selection: $choices.sponsorBlock) {
                     ForEach(model.shared.presets.options.sponsorBlock, id: \.self) { Text(model.t("sponsor.\($0)")).tag($0) }
                 }
-                .labelsHidden().fixedSize()
+                .labelsHidden().frame(width: 250)
             }
             GridRow {
                 rowLabel("home.embedExtras", "photo.on.rectangle")
@@ -433,7 +437,7 @@ struct ChoicesView: View {
     }
 
     private func rowLabel(_ key: String, _ icon: String) -> some View {
-        Label(model.t(key), systemImage: icon).frame(width: 230, alignment: .leading)
+        Label(model.t(key), systemImage: icon).frame(width: 220, alignment: .leading)
     }
 
     @ViewBuilder private var subtitles: some View {
@@ -446,7 +450,7 @@ struct ChoicesView: View {
                     if !preset.isAudio { Text(model.t("settings.subtitlesEmbed")).tag("embed") }
                     Text(model.t("settings.subtitlesSrt")).tag("srt")
                 }
-                .labelsHidden().fixedSize()
+                .labelsHidden().frame(width: 250)
                 if choices.subtitles != "off" {
                     Menu {
                         ForEach(languages, id: \.self) { code in
@@ -460,7 +464,7 @@ struct ChoicesView: View {
                     } label: {
                         Label(choices.subtitleLanguages.map(LanguageNames.short).joined(separator: ", "), systemImage: "globe")
                     }
-                    .fixedSize()
+                    .frame(width: 250)
                     Toggle(model.t("home.autoSubtitles"), isOn: $choices.autoSubtitles).toggleStyle(.checkbox)
                 }
             }

@@ -39,28 +39,35 @@ struct DownloadRow: View {
     @ObservedObject var item: DownloadItem
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            Thumbnail(url: item.thumbnail, seed: item.title, width: 128)
+        HStack(alignment: .center, spacing: 16) {
+            Thumbnail(url: item.thumbnail, seed: item.title, width: 144)
             VStack(alignment: .leading, spacing: 6) {
-                Text(item.title).font(.headline).lineLimit(1)
-                Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                if item.isActive || item.state == .queued {
-                    Group {
-                        if let f = item.fraction, item.state != .processing { ProgressView(value: f) } else { ProgressView().progressViewStyle(.linear) }
-                    }
-                    .tint(Brand.pink)
-                }
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    Text(item.title).font(.headline).lineLimit(1)
+                    Spacer(minLength: 8)
                     stateLabel
-                    if !item.detail.isEmpty { Text(item.detail).foregroundStyle(.secondary).monospacedDigit() }
                 }
-                .font(.caption)
-                if let error = item.error {
-                    Text(error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                }
+                Text(summary).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                progress.frame(height: 8)
+                Text(item.error ?? (item.detail.isEmpty ? " " : item.detail))
+                    .font(.caption)
+                    .foregroundStyle(item.error == nil ? Color.secondary : Color.red)
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
-            buttons
+            .frame(maxWidth: .infinity, minHeight: 81, alignment: .leading)
+            buttons.frame(width: 120, alignment: .trailing)
+        }
+    }
+
+    /// The same height on every row, so the rows line up whatever their state.
+    @ViewBuilder private var progress: some View {
+        switch item.state {
+        case .downloading: ProgressView(value: item.fraction ?? 0).tint(Brand.pink)
+        case .starting, .processing: ProgressView().progressViewStyle(.linear).tint(Brand.pink)
+        case .queued: ProgressView(value: 0)
+        default: Color.clear
         }
     }
 
@@ -95,6 +102,7 @@ struct DownloadRow: View {
             if item.state == .done, let path = item.filePath {
                 Button(model.t("downloads.open")) { model.open(path) }
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
                     .tint(Brand.pink)
                 Button(model.t("downloads.showInFinder"), systemImage: "folder") { model.reveal(path) }
                     .labelStyle(.iconOnly)
