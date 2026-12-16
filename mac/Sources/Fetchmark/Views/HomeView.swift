@@ -6,14 +6,17 @@ struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: EngineManager
 
-    @State private var link = ""
-    @State private var info: VideoInfo?
-    @State private var infoURL = ""
-    @State private var fetching = false
-    @State private var message: String?
-    @State private var isError = false
-    @State private var choices: DownloadChoices?
+    /// The page's state lives in the app, so it's still here when you come back from another page.
+    @ObservedObject private var session = AppModel.shared.home
     @State private var showPlaylist = false
+
+    private var link: String { get { session.link } nonmutating set { session.link = newValue } }
+    private var info: VideoInfo? { get { session.info } nonmutating set { session.info = newValue } }
+    private var infoURL: String { get { session.infoURL } nonmutating set { session.infoURL = newValue } }
+    private var fetching: Bool { get { session.fetching } nonmutating set { session.fetching = newValue } }
+    private var message: String? { session.message }
+    private var isError: Bool { session.isError }
+    private var choices: DownloadChoices? { get { session.choices } nonmutating set { session.choices = newValue } }
 
     var body: some View {
         ScrollView {
@@ -60,7 +63,7 @@ struct HomeView: View {
                 model.pendingURL = nil
                 link = pending
                 fetch()
-            } else {
+            } else if info == nil && !fetching {
                 useClipboard()
             }
         }
@@ -81,7 +84,8 @@ struct HomeView: View {
                         var c = choices
                         c.sectionStart = ""
                         c.sectionEnd = ""
-                        model.queue.add(model.request(url: e.url, choices: c, noPlaylist: true), title: e.title, thumbnail: nil)
+                        model.queue.add(model.request(url: e.url, choices: c, noPlaylist: true), title: e.title, thumbnail: nil,
+                                        duration: e.duration)
                     }
                     showPlaylist = false
                     done()
@@ -123,7 +127,7 @@ struct HomeView: View {
         return HStack(spacing: 10) {
             Image(systemName: "link").font(.system(size: 16, weight: .semibold)).foregroundStyle(Brand.pink)
                 .padding(.leading, 6)
-            TextField("", text: $link, prompt: Text(model.t("home.placeholder")))
+            TextField("", text: $session.link, prompt: Text(model.t("home.placeholder")))
                 .textFieldStyle(.plain)
                 .font(.system(size: 16))
                 .focused($linkFocused)
@@ -133,8 +137,20 @@ struct HomeView: View {
                     .buttonStyle(IconButtonStyle(tint: .secondary))
                     .help(model.t("home.clear"))
             }
-            Button(action: paste) { Label(model.t("home.paste"), systemImage: "doc.on.clipboard") }
-                .buttonStyle(SoftButtonStyle(height: 40))
+            Button(action: paste) {
+                if let until = session.pausedUntil, session.isPaused {
+                    // Counts down while lookups are paused.
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        Label(Formatting.duration(max(0, until.timeIntervalSince(ctx.date))), systemImage: "hourglass")
+                            .monospacedDigit()
+                    }
+                } else {
+                    Label(model.t("home.paste"), systemImage: "doc.on.clipboard")
+                }
+            }
+            .buttonStyle(SoftButtonStyle(height: 40))
+            .disabled(session.isPaused)
+            .help(session.isPaused ? model.t("home.tooMany") : model.t("home.paste"))
             Button(action: fetch) {
                 HStack(spacing: 6) {
                     if fetching { ProgressView().controlSize(.small).tint(.white) }
@@ -143,7 +159,8 @@ struct HomeView: View {
                 }
             }
             .buttonStyle(GradientButtonStyle(height: 40))
-            .disabled(empty || fetching || !engine.isReady)
+            // A new link while one is loading replaces it, so the button stays on.
+            .disabled(empty || !engine.isReady || session.isPaused)
         }
         .padding(8)
         .padding(.leading, 6)
@@ -287,7 +304,7 @@ struct HomeView: View {
                 footer(title: model.t("home.download"), icon: "arrow.down") {
                     guard let choices else { return }
                     let request = model.request(url: info.url ?? infoURL, choices: choices, noPlaylist: true)
-                    model.queue.add(request, title: info.title, thumbnail: info.thumbnail)
+                    model.queue.add(request, title: info.title, thumbnail: info.thumbnail, duration: info.duration)
                     done()
                 }
             }
@@ -330,7 +347,7 @@ struct HomeView: View {
                 Label(title, systemImage: icon)
             }
             .buttonStyle(GradientButtonStyle(height: 42))
-            .keyboardShortcut(.defaultAction)
+            // No Return shortcut here: Return in the link box looks up the link instead.
             .disabled(sectionInvalid)
         }
         .padding(.top, 16)
@@ -346,68 +363,13 @@ struct HomeView: View {
         return ArgumentBuilder.section(start: choices.sectionStart, end: choices.sectionEnd) == .invalid
     }
 
-    // MARK: Actions
+    // MARK: Actions (the work is in HomeSession)
 
-    private func clear() {
-        link = ""
-        info = nil
-        message = nil
-    }
-
-    private func paste() {
-        if let s = NSPasteboard.general.string(forType: .string) { link = s.trimmingCharacters(in: .whitespacesAndNewlines) }
-        fetch()
-    }
-
-    /// Fills the box with a link from the clipboard when the box is empty.
-    private func useClipboard() {
-        guard link.isEmpty, info == nil, let s = NSPasteboard.general.string(forType: .string),
-              let url = Links.normalize(s) else { return }
-        link = url
-        message = model.t("home.clipboardFound")
-        isError = false
-    }
-
-    private func fetch() {
-        guard let url = Links.normalize(link) else {
-            message = model.t("home.invalidUrl")
-            isError = true
-            info = nil
-            return
-        }
-        link = url
-        fetching = true
-        message = nil
-        info = nil
-        Task {
-            do {
-                let result = try await model.fetchInfo(url)
-                infoURL = url
-                var c = model.defaultChoices()
-                let available = result.subtitleLanguages
-                if !available.isEmpty {
-                    let keep = c.subtitleLanguages.filter(available.contains)
-                    c.subtitleLanguages = keep.isEmpty ? [available.contains("en") ? "en" : available[0]] : keep
-                }
-                let preset = model.shared.presets.preset(id: c.preset)
-                if !preset.isAvailable(in: result) { c.preset = "video-best" }
-                choices = c
-                info = result
-            } catch {
-                message = error.localizedDescription
-                isError = true
-            }
-            fetching = false
-        }
-    }
-
-    private func done() {
-        message = model.t("home.added")
-        isError = false
-        info = nil
-        link = ""
-        choices = model.defaultChoices()
-    }
+    private func clear() { session.clear() }
+    private func paste() { session.paste() }
+    private func useClipboard() { session.useClipboard() }
+    private func fetch() { session.fetch() }
+    private func done() { session.done() }
 }
 
 /// Video or audio, the quality and the file type on the left; subtitles and the other options on the right.

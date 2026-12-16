@@ -178,5 +178,8 @@
   "quality.fhd": "Full HD",
   "quality.hd": "HD",
   "quality.sd": "Standard",
-  "quality.small": "Small file"
+  "quality.small": "Small file",
+  "downloads.remove": "Remove",
+  "downloads.removeHelp": "Remove from the list. A downloaded file stays where it is.",
+  "home.tooMany": "You looked up 60 links in a minute, so Paste and Get info are paused for a minute. Restarting Fetchmark also clears this."
 }

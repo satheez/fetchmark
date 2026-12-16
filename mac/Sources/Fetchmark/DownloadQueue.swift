@@ -11,6 +11,8 @@ final class DownloadItem: ObservableObject, Identifiable {
     let title: String
     let thumbnail: String?
     let preset: Preset
+    /// The video's length, when the site said.
+    let duration: Double?
 
     @Published var state: State = .queued
     @Published var fraction: Double?
@@ -18,15 +20,19 @@ final class DownloadItem: ObservableObject, Identifiable {
     @Published var error: String?
     @Published var errorKind: String?
     @Published var filePath: String?
+    /// The file's size: while downloading, what yt-dlp expects; once done, the real file.
+    @Published var size: Double?
 
     var finishedParts = 0
+    var finishedBytes: Double = 0
     var runner: ProcessRunner?
 
-    init(request: DownloadRequest, title: String, thumbnail: String?, preset: Preset) {
+    init(request: DownloadRequest, title: String, thumbnail: String?, preset: Preset, duration: Double? = nil) {
         self.request = request
         self.title = title
         self.thumbnail = thumbnail
         self.preset = preset
+        self.duration = duration
     }
 
     /// A part of a video comes down as one file; a whole video as video and audio.
@@ -46,10 +52,10 @@ final class DownloadQueue: ObservableObject {
     weak var model: AppModel?
     let maxParallel = 3
 
-    func add(_ request: DownloadRequest, title: String, thumbnail: String?) {
+    func add(_ request: DownloadRequest, title: String, thumbnail: String?, duration: Double? = nil) {
         guard let model else { return }
         let item = DownloadItem(request: request, title: title, thumbnail: thumbnail,
-                                preset: model.shared.presets.preset(id: request.presetID))
+                                preset: model.shared.presets.preset(id: request.presetID), duration: duration)
         items.insert(item, at: 0)
         pump()
     }
@@ -68,6 +74,13 @@ final class DownloadQueue: ObservableObject {
         }
     }
 
+    /// Takes an item off the list, stopping it first if it's running. A downloaded file stays where it is.
+    func remove(_ item: DownloadItem) {
+        if item.isActive || item.state == .queued { cancel(item) }
+        items.removeAll { $0.id == item.id }
+        pump()
+    }
+
     func retry(_ item: DownloadItem) {
         guard item.isFinished else { return }
         item.state = .queued
@@ -76,7 +89,9 @@ final class DownloadQueue: ObservableObject {
         item.error = nil
         item.errorKind = nil
         item.filePath = nil
+        item.size = nil
         item.finishedParts = 0
+        item.finishedBytes = 0
         pump()
     }
 
@@ -123,9 +138,12 @@ final class DownloadQueue: ObservableObject {
         case .progress(let p):
             if p.status == "finished" {
                 item.finishedParts += 1
+                item.finishedBytes += p.total ?? p.downloaded ?? 0
+                item.size = item.finishedBytes > 0 ? item.finishedBytes : item.size
                 item.fraction = ProgressParser.overall(finishedParts: item.finishedParts, current: nil, expectedParts: item.expectedParts)
             } else {
                 item.state = .downloading
+                if let total = p.total { item.size = item.finishedBytes + total }
                 item.fraction = ProgressParser.overall(finishedParts: item.finishedParts, current: p.fraction, expectedParts: item.expectedParts)
                 var bits: [String] = []
                 let speed = Formatting.speed(p.speed)
@@ -154,6 +172,10 @@ final class DownloadQueue: ObservableObject {
             item.state = .done
             item.fraction = 1
             item.detail = ""
+            if let path = item.filePath,
+               let bytes = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber {
+                item.size = bytes.doubleValue
+            }
             model.addToHistory(HistoryEntry(title: item.title, url: item.request.url, format: item.preset.id,
                                             path: item.filePath ?? item.request.folder, date: Date(), status: "done"))
         } else {

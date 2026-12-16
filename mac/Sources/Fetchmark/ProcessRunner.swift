@@ -93,19 +93,23 @@ final class ProcessRunner {
 
     /// Runs a program to the end and returns its exit status, output and error text.
     static func run(_ executable: URL, _ arguments: [String]) async throws -> (status: Int32, output: String, error: String) {
-        let runner = ProcessRunner()
+        try await ProcessRunner().runToEnd(executable, arguments)
+    }
+
+    /// The same, on a runner the caller keeps, so it can `cancel()` it.
+    func runToEnd(_ executable: URL, _ arguments: [String]) async throws -> (status: Int32, output: String, error: String) {
         var output: [String] = []
         return try await withCheckedThrowingContinuation { continuation in
-            runner.onLine = { output.append($0) }
-            runner.onExit = { status, err in
+            onLine = { output.append($0) }
+            onExit = { [self] status, err in
                 continuation.resume(returning: (status, output.joined(separator: "\n"), err))
-                runner.onLine = nil   // the runner kept itself alive until the program ended
-                runner.onExit = nil
+                onLine = nil   // the runner kept itself alive until the program ended
+                onExit = nil
             }
             do {
-                try runner.start(executable, arguments)
+                try start(executable, arguments)
             } catch {
-                runner.onExit = nil
+                onExit = nil
                 continuation.resume(throwing: error)
             }
         }

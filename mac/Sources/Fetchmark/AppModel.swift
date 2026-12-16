@@ -39,6 +39,8 @@ final class AppModel: ObservableObject {
     let classifier: ErrorClassifier
     let engine: EngineManager
     let queue: DownloadQueue
+    /// What the Download page shows. It lives here so it stays when you visit another page.
+    let home = HomeSession()
     let history: HistoryStore?
 
     @Published var page: Page = .download
@@ -64,7 +66,7 @@ final class AppModel: ObservableObject {
     @Published var proxy: String { didSet { defaults.set(proxy, forKey: "proxy") } }
     /// Sample video for the README pictures.
     @Published var demoInfo: VideoInfo?
-    /// For the screenshots: show the "getting video info" card, and open More options.
+    /// For the screenshots: show the "getting video info" card, and open the quality list.
     @Published var demoFetching = false
     @Published var demoOpenQuality = false
     @Published var theme: String { didSet { defaults.set(theme, forKey: "theme"); applyTheme() } }
@@ -165,11 +167,24 @@ final class AppModel: ObservableObject {
         guard engine.isReady else { throw EngineError.message(t("error.engineMissing")) }
         let args = builder.info(url: url, deno: engine.denoPath, noPlaylist: Links.wantsSingleVideo(url),
                                 cookiesBrowser: cookiesBrowser, proxy: proxy)
-        let r = try await ProcessRunner.run(engine.ytdlp, args)
+        let runner = ProcessRunner()
+        infoRunner = runner
+        defer { if infoRunner === runner { infoRunner = nil } }
+        let r = try await runner.runToEnd(engine.ytdlp, args)
+        // Stopped because a newer link came in: no error to show.
+        if runner.cancelled { throw CancellationError() }
         guard r.status == 0, let data = r.output.data(using: .utf8), !data.isEmpty else {
             throw EngineError.message(friendlyError(r.error))
         }
         return try VideoInfo.parse(data)
+    }
+
+    private var infoRunner: ProcessRunner?
+
+    /// Stops the video info lookup that's running, if any.
+    func cancelFetch() {
+        infoRunner?.cancel()
+        infoRunner = nil
     }
 
     func errorKind(_ stderr: String) -> String { classifier.classify(stderr).kind }

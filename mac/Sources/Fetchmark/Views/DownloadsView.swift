@@ -121,7 +121,7 @@ struct DownloadRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: 77, alignment: .leading)
-            buttons.frame(width: 76, alignment: .trailing)
+            buttons.frame(width: 116, alignment: .trailing)
         }
     }
 
@@ -136,10 +136,14 @@ struct DownloadRow: View {
         }
     }
 
-    /// "Video · 1080p · MKV · Subtitles · 1:30–2:00".
+    /// "1080p · 10:35 · 245 MB · MKV · Subtitles · 1:30–2:00".
     private var summary: String {
         let r = item.request
         var bits = [model.presetLabel(item.preset.id)]
+        let length = Formatting.duration(item.duration)
+        if !length.isEmpty { bits.append(length) }
+        let size = Formatting.bytes(item.size)
+        if !size.isEmpty { bits.append((item.state == .done ? "" : "~") + size) }
         if !item.preset.isAudio && r.container != "mp4" { bits.append(r.container.uppercased()) }
         if r.subtitles != "off" { bits.append(model.t("home.subtitles") + " " + r.subtitleLanguages) }
         if case .range = ArgumentBuilder.section(start: r.sectionStart, end: r.sectionEnd) {
@@ -189,6 +193,13 @@ struct DownloadRow: View {
                 Button(model.t("downloads.cancel"), systemImage: "xmark") { model.queue.cancel(item) }
                     .buttonStyle(IconButtonStyle())
                     .help(model.t("downloads.cancel"))
+            }
+            if item.isFinished {
+                Button(model.t("downloads.remove"), systemImage: "trash") {
+                    withAnimation(.snappy(duration: 0.25)) { model.queue.remove(item) }
+                }
+                .buttonStyle(IconButtonStyle(tint: .secondary))
+                .help(model.t("downloads.removeHelp"))
             }
         }
     }

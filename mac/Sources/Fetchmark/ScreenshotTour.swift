@@ -95,7 +95,9 @@ enum ScreenshotTour {
         ]
         for (title, preset, state, fraction, detail) in samples {
             let request = model.request(url: "https://www.youtube.com/watch?v=sample", preset: preset)
-            let item = DownloadItem(request: request, title: title, thumbnail: nil, preset: model.shared.presets.preset(id: preset))
+            let item = DownloadItem(request: request, title: title, thumbnail: nil, preset: model.shared.presets.preset(id: preset),
+                                    duration: [3125, 412, 1830, 948][model.queue.items.count % 4])
+            item.size = [412_000_000, 96_500_000, 28_700_000, nil][model.queue.items.count % 4]
             item.state = state
             item.fraction = fraction
             item.detail = detail
