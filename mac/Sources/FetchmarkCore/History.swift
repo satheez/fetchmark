@@ -73,9 +73,9 @@ public final class HistoryStore {
         while sqlite3_step(stmt) == SQLITE_ROW {
             rows.append(HistoryEntry(
                 id: sqlite3_column_int64(stmt, 0),
-                title: text(stmt, 1), url: text(stmt, 2), format: text(stmt, 3), path: text(stmt, 4),
+                title: column(stmt, 1), url: column(stmt, 2), format: column(stmt, 3), path: column(stmt, 4),
                 date: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 5)),
-                status: text(stmt, 6)))
+                status: column(stmt, 6)))
         }
         return rows
     }
@@ -103,7 +103,7 @@ public final class HistoryStore {
         sqlite3_bind_text(stmt, index, value, -1, Self.transient)
     }
 
-    private func text(_ stmt: OpaquePointer?, _ col: Int32) -> String {
+    private func column(_ stmt: OpaquePointer?, _ col: Int32) -> String {
         guard let c = sqlite3_column_text(stmt, col) else { return "" }
         return String(cString: c)
     }
