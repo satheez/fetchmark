@@ -4,7 +4,11 @@ A small, free app for Mac and Windows that downloads YouTube videos and audio. P
 
 [![Tests](https://github.com/satheez/fetchmark/actions/workflows/ci.yml/badge.svg)](https://github.com/satheez/fetchmark/actions/workflows/ci.yml)
 
-![Fetchmark on a Mac](docs/images/mac-download.png)
+| Mac | Windows |
+| --- | --- |
+| ![Fetchmark on a Mac](docs/images/mac-downloads.png) | ![Fetchmark on Windows](docs/images/windows-downloads.png) |
+
+More pictures, including Tamil and dark mode, are in [docs/images](docs/images).
 
 > **Please read:** only download videos you own or have permission to save. Downloading can go against YouTube's Terms of Service, and copyright still applies to what you save. You are responsible for how you use Fetchmark.
 
