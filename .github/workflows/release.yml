@@ -1,29 +1,57 @@
 name: Release
 
-# Push a tag such as v0.1.0. mac/Resources/Info.plist, windows/Directory.Build.props and CHANGELOG.md
-# must already have that version. See "Making a release" in CONTRIBUTING.md.
+# Two ways to start it:
+# - On GitHub: Actions > Release > Run workflow. It releases the version in mac/Resources/Info.plist
+#   and makes the tag for you.
+# - Or push a tag such as v0.1.0.
+# Either way mac/Resources/Info.plist, windows/Directory.Build.props and CHANGELOG.md must already have
+# that version. See "Making a release" in CONTRIBUTING.md.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag, both apps and the changelog agree
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          P=$(python3 -c "import plistlib; print(plistlib.load(open('mac/Resources/Info.plist','rb'))['CFBundleShortVersionString'])")
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            V="$P"
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$V" > /dev/null 2>&1; then
+              echo "::error::v$V is already released. Put a new version in mac/Resources/Info.plist, windows/Directory.Build.props and CHANGELOG.md first."
+              exit 1
+            fi
+          else
+            V="${GITHUB_REF_NAME#v}"
+          fi
+          [ "$V" = "$P" ] || { echo "::error::The tag is $V, but mac/Resources/Info.plist says $P"; exit 1; }
+          W=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/Directory.Build.props)
+          [ "$V" = "$W" ] || { echo "::error::The version is $V, but windows/Directory.Build.props says $W"; exit 1; }
+          grep -q "^## $V" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $V"; exit 1; }
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+
   mac:
+    needs: version
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
-      - name: The tag, both apps and the changelog agree
-        run: |
-          V="${GITHUB_REF_NAME#v}"
-          P=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' mac/Resources/Info.plist)
-          [ "$V" = "$P" ] || { echo "::error::The tag is $V, but mac/Resources/Info.plist says $P"; exit 1; }
-          W=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/Directory.Build.props)
-          [ "$V" = "$W" ] || { echo "::error::The tag is $V, but windows/Directory.Build.props says $W"; exit 1; }
-          grep -q "^## $V" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $V"; exit 1; }
-          echo "V=$V" >> "$GITHUB_ENV"
+      - name: Version
+        run: echo "V=${TAG#v}" >> "$GITHUB_ENV"
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
 
       - name: Test, and build for Apple silicon and Intel
         env:
@@ -40,6 +68,7 @@ jobs:
           path: dist/*
 
   windows:
+    needs: version
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +79,7 @@ jobs:
         shell: pwsh
         run: |
           ./windows/build.ps1 -Zip
-          $V = "$env:GITHUB_REF_NAME".TrimStart("v")
+          $V = "${{ needs.version.outputs.tag }}".TrimStart("v")
           $zip = "dist/Fetchmark-$V-windows-x64.zip"
           if (-not (Test-Path $zip)) { throw "The tag is $V, but windows/Directory.Build.props has another version." }
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
@@ -61,8 +90,10 @@ jobs:
           path: dist/*
 
   publish:
-    needs: [mac, windows]
+    needs: [version, mac, windows]
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -71,7 +102,7 @@ jobs:
           merge-multiple: true
       - name: Release notes
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${TAG#v}"
           awk -v v="$V" 'index($0, "## " v) == 1 { f = 1; next } /^## / { f = 0 } f' CHANGELOG.md > notes.md
           cat >> notes.md <<NOTES
 
@@ -89,10 +120,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # A draft, so you can read it over before anyone sees it. Click Publish on GitHub when it looks right.
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${TAG#v}"
           ls -l dist
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --draft --title "Fetchmark $V" --notes-file notes.md
+            # From the Run workflow button the tag doesn't exist yet: it's made on the commit that was built
+            gh release create "$TAG" dist/* --draft --target "$GITHUB_SHA" --title "Fetchmark $V" --notes-file notes.md
           fi
