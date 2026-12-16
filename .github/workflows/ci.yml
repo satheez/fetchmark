@@ -1,0 +1,80 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shared:
+    name: Shared rules and cases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-shared.mjs
+
+  mac:
+    name: Mac app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test and build
+        run: bash mac/build.sh --zip
+
+      - name: Check the app bundle
+        run: |
+          APP=mac/build/Fetchmark.app
+          test -x "$APP/Contents/MacOS/Fetchmark"
+          plutil -lint "$APP/Contents/Info.plist"
+          codesign --verify --deep --strict "$APP"
+          test -f "$APP/Contents/Resources/shared/presets.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fetchmark-mac
+          path: dist/*.zip
+          retention-days: 14
+
+      # Fetches yt-dlp, FFmpeg and Deno into a fresh folder, checks their checksums and runs each one.
+      # Then it tries a real download; YouTube often blocks data-centre computers, so that part only reports.
+      - name: Self-test (engine download and a real download)
+        timeout-minutes: 15
+        run: |
+          DIR="$RUNNER_TEMP/mac-self-test"
+          FETCHMARK_HOME="$DIR/home" mac/build/Fetchmark.app/Contents/MacOS/Fetchmark --self-test "$DIR"
+
+      # README pictures: Fetchmark shows each page with sample content and saves a PNG of the window.
+      - name: Render screenshots
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          SHOTS="$RUNNER_TEMP/mac-screenshots"
+          FETCHMARK_HOME="$RUNNER_TEMP/shots-home" FETCHMARK_SCREENSHOTS="$SHOTS" \
+            mac/build/Fetchmark.app/Contents/MacOS/Fetchmark &
+          pid=$!
+          for _ in $(seq 1 120); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          kill "$pid" 2>/dev/null || true
+          cat "$SHOTS/screenshots.log" || true
+          ls -l "$SHOTS"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fetchmark-mac-logs-and-screenshots
+          path: |
+            ${{ runner.temp }}/mac-screenshots
+            ${{ runner.temp }}/mac-self-test/*.log
+          retention-days: 14
+          if-no-files-found: ignore

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "note": "yt-dlp error text → the friendly message shown in the app. Checked in order; the first rule with a matching phrase wins. Matching ignores letter case.",
+  "rules": [
+    { "kind": "ageRestricted", "message": "error.ageRestricted", "phrases": ["confirm your age", "age-restricted", "inappropriate for some users"] },
+    { "kind": "private", "message": "error.private", "phrases": ["private video", "members-only", "join this channel"] },
+    { "kind": "botCheck", "message": "error.botCheck", "phrases": ["not a bot", "sign in to confirm"] },
+    { "kind": "unavailable", "message": "error.unavailable", "phrases": ["video unavailable", "this video is not available", "has been removed", "does not exist", "404: not found", "is unavailable"] },
+    { "kind": "drm", "message": "error.drm", "phrases": ["drm protected", "drm-protected"] },
+    { "kind": "unsupported", "message": "error.unsupported", "phrases": ["unsupported url", "is not a valid url"] },
+    { "kind": "network", "message": "error.network", "phrases": ["unable to download webpage", "getaddrinfo", "name or service not known", "nodename nor servname", "timed out", "connection reset", "connection refused", "network is unreachable", "no route to host", "temporary failure in name resolution", "failed to resolve"] },
+    { "kind": "diskFull", "message": "error.diskFull", "phrases": ["no space left", "not enough space", "disk full"] },
+    { "kind": "engineOutdated", "message": "error.engineOutdated", "phrases": ["http error 403", "requested format is not available", "nsig extraction failed", "signature extraction failed", "unable to extract", "please report this issue", "update to the latest version", "confirm you are on the latest version"] }
+  ],
+  "fallback": { "kind": "unknown", "message": "error.unknown" }
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "default": "video-best",
+  "presets": [
+    {
+      "id": "video-best",
+      "kind": "video",
+      "label": "preset.videoBest",
+      "format": "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b",
+      "args": ["--merge-output-format", "mp4"]
+    },
+    {
+      "id": "video-1080",
+      "kind": "video",
+      "label": "preset.video1080",
+      "format": "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]",
+      "args": ["--merge-output-format", "mp4"]
+    },
+    {
+      "id": "video-720",
+      "kind": "video",
+      "label": "preset.video720",
+      "format": "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720]",
+      "args": ["--merge-output-format", "mp4"]
+    },
+    {
+      "id": "video-480",
+      "kind": "video",
+      "label": "preset.video480",
+      "format": "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=480]+ba/b[height<=480]",
+      "args": ["--merge-output-format", "mp4"]
+    },
+    {
+      "id": "audio-m4a",
+      "kind": "audio",
+      "label": "preset.audioM4a",
+      "format": "ba[ext=m4a]/ba/b",
+      "args": ["-x", "--audio-format", "m4a"]
+    },
+    {
+      "id": "audio-mp3",
+      "kind": "audio",
+      "label": "preset.audioMp3",
+      "format": "ba/b",
+      "args": ["-x", "--audio-format", "mp3", "--audio-quality", "0"]
+    }
+  ]
+}

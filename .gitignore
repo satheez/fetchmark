@@ -1,0 +1,32 @@
+# macOS
+.DS_Store
+
+# Mac app (SwiftPM)
+# (any folder level, including old build folders from before the mac/ move)
+.build/
+build/
+Package.resolved
+.swiftpm/
+xcuserdata/
+*.xcodeproj/
+DerivedData/
+
+# Windows app (.NET)
+windows/**/bin/
+windows/**/obj/
+windows/out/
+windows/**/*.user
+.vs/
+
+# Release artifacts
+*.app
+*.zip
+dist/
+
+# Claude working files
+Claude outputs/
+
+# Local recordings
+*.mp4
+*.mov
+!docs/**/*.mp4

@@ -1,0 +1,22 @@
+{
+  "note": "Lines yt-dlp prints, and what each app must make of them. null means the line is ignored.",
+  "cases": [
+    { "line": "FM|downloading|1048576|10485760|NA|524288.3|18", "expect": { "type": "progress", "status": "downloading", "downloaded": 1048576, "total": 10485760, "speed": 524288.3, "eta": 18, "fraction": 0.1 } },
+    { "line": "FM|downloading|500|NA|1000|NA|NA", "expect": { "type": "progress", "status": "downloading", "downloaded": 500, "total": 1000, "speed": null, "eta": null, "fraction": 0.5 } },
+    { "line": "FM|downloading|500.0|NA|NA|NA|NA", "expect": { "type": "progress", "status": "downloading", "downloaded": 500, "total": null, "speed": null, "eta": null, "fraction": null } },
+    { "line": "FM|downloading|2000|1000|NA|10|0", "expect": { "type": "progress", "status": "downloading", "downloaded": 2000, "total": 1000, "speed": 10, "eta": 0, "fraction": 1 } },
+    { "line": "FM|finished|10485760|10485760|NA|NA|NA", "expect": { "type": "progress", "status": "finished", "downloaded": 10485760, "total": 10485760, "speed": null, "eta": null, "fraction": 1 } },
+    { "line": "FM|downloading|abc|NA|NA|x|y", "expect": { "type": "progress", "status": "downloading", "downloaded": null, "total": null, "speed": null, "eta": null, "fraction": null } },
+    { "line": "  FM|downloading|10|100|NA|NA|5\r", "expect": { "type": "progress", "status": "downloading", "downloaded": 10, "total": 100, "speed": null, "eta": 5, "fraction": 0.1 } },
+    { "line": "FM|downloading|1|2", "expect": null },
+    { "line": "FMDONE|/Users/me/Movies/Fetchmark/My video.mp4", "expect": { "type": "done", "path": "/Users/me/Movies/Fetchmark/My video.mp4" } },
+    { "line": "FMDONE|C:\\Users\\me\\Videos\\A | B.mp4", "expect": { "type": "done", "path": "C:\\Users\\me\\Videos\\A | B.mp4" } },
+    { "line": "FMDONE|", "expect": null },
+    { "line": "[Merger] Merging formats into \"x.mp4\"", "expect": { "type": "processing" } },
+    { "line": "[ExtractAudio] Destination: x.mp3", "expect": { "type": "processing" } },
+    { "line": "[download] Destination: x.f137.mp4", "expect": null },
+    { "line": "[youtube] Extracting URL: https://www.youtube.com/watch?v=x", "expect": null },
+    { "line": "", "expect": null },
+    { "line": "hello", "expect": null }
+  ]
+}

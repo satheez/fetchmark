@@ -1,0 +1,19 @@
+{
+  "note": "Error text from yt-dlp, and the kind of error each app must report.",
+  "cases": [
+    { "text": "ERROR: [youtube] abc123: Sign in to confirm your age. This video may be inappropriate for some users.", "kind": "ageRestricted" },
+    { "text": "ERROR: [youtube] abc123: Video unavailable", "kind": "unavailable" },
+    { "text": "ERROR: [youtube] abc123: Video unavailable. This video has been removed by the uploader", "kind": "unavailable" },
+    { "text": "ERROR: [youtube] abc123: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.", "kind": "botCheck" },
+    { "text": "ERROR: [youtube] abc123: Private video. Sign in if you've been granted access to this video", "kind": "private" },
+    { "text": "ERROR: unable to download video data: HTTP Error 403: Forbidden", "kind": "engineOutdated" },
+    { "text": "ERROR: [youtube] abc123: Requested format is not available. Use --list-formats for a list of available formats", "kind": "engineOutdated" },
+    { "text": "ERROR: [generic] Unable to download webpage: <urlopen error [Errno 8] nodename nor servname provided, or not known> (caused by URLError)", "kind": "network" },
+    { "text": "ERROR: [youtube] abc123: Unable to download API page: The read operation timed out", "kind": "network" },
+    { "text": "ERROR: Unsupported URL: https://example.com/", "kind": "unsupported" },
+    { "text": "ERROR: [youtube] abc123: This video is DRM protected", "kind": "drm" },
+    { "text": "ERROR: unable to write data: [Errno 28] No space left on device", "kind": "diskFull" },
+    { "text": "ERROR: something nobody has seen before", "kind": "unknown" },
+    { "text": "", "kind": "unknown" }
+  ]
+}

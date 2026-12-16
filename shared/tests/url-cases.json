@@ -1,0 +1,26 @@
+{
+  "note": "What the link box accepts. normalized is the link the app uses, or null when the app refuses it. noPlaylist says whether a single video is meant even when the link also names a playlist.",
+  "cases": [
+    { "input": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "normalized": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "noPlaylist": true },
+    { "input": "  https://youtu.be/dQw4w9WgXcQ  \n", "normalized": "https://youtu.be/dQw4w9WgXcQ", "noPlaylist": true },
+    { "input": "https://www.youtube.com/watch?v=abc&list=PL123", "normalized": "https://www.youtube.com/watch?v=abc&list=PL123", "noPlaylist": true },
+    { "input": "https://youtu.be/abc?list=PL123", "normalized": "https://youtu.be/abc?list=PL123", "noPlaylist": true },
+    { "input": "https://www.youtube.com/shorts/abc", "normalized": "https://www.youtube.com/shorts/abc", "noPlaylist": true },
+    { "input": "https://www.youtube.com/playlist?list=PL123", "normalized": "https://www.youtube.com/playlist?list=PL123", "noPlaylist": false },
+    { "input": "https://www.youtube.com/@SomeChannel/videos", "normalized": "https://www.youtube.com/@SomeChannel/videos", "noPlaylist": false },
+    { "input": "http://example.com/video", "normalized": "http://example.com/video", "noPlaylist": false },
+    { "input": "www.youtube.com/watch?v=abc", "normalized": "https://www.youtube.com/watch?v=abc", "noPlaylist": true },
+    { "input": "youtu.be/abc", "normalized": "https://youtu.be/abc", "noPlaylist": true },
+    { "input": "HTTPS://WWW.YOUTUBE.COM/watch?v=abc", "normalized": "HTTPS://WWW.YOUTUBE.COM/watch?v=abc", "noPlaylist": true },
+    { "input": "", "normalized": null },
+    { "input": "   ", "normalized": null },
+    { "input": "ftp://example.com/file", "normalized": null },
+    { "input": "file:///etc/passwd", "normalized": null },
+    { "input": "javascript:alert(1)", "normalized": null },
+    { "input": "-o /tmp/evil", "normalized": null },
+    { "input": "--exec rm", "normalized": null },
+    { "input": "https://", "normalized": null },
+    { "input": "https://exa mple.com/x", "normalized": null },
+    { "input": "hello", "normalized": null }
+  ]
+}

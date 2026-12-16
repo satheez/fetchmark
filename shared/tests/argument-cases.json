@@ -1,0 +1,89 @@
+{
+  "note": "Download and info options for yt-dlp. Each app builds them from shared/presets.json and must produce exactly these lists.",
+  "download": [
+    {
+      "name": "best video, no subtitles, with Deno",
+      "input": { "url": "https://www.youtube.com/watch?v=abc", "preset": "video-best", "folder": "/Users/me/Movies/Fetchmark", "template": "%(title)s.%(ext)s", "subtitles": "off", "subtitleLanguage": "en", "ffmpeg": "/engine/bin", "deno": "/engine/bin/deno", "noPlaylist": true },
+      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
+        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print", "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location", "/engine/bin",
+        "--js-runtimes", "deno:/engine/bin/deno",
+        "--no-playlist",
+        "-P", "/Users/me/Movies/Fetchmark",
+        "-o", "%(title)s.%(ext)s",
+        "-f", "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b",
+        "--merge-output-format", "mp4",
+        "--", "https://www.youtube.com/watch?v=abc"]
+    },
+    {
+      "name": "720p with subtitles in the video, no Deno, playlist entry",
+      "input": { "url": "https://www.youtube.com/watch?v=xyz", "preset": "video-720", "folder": "C:\\Users\\me\\Videos", "template": "%(title)s [%(id)s].%(ext)s", "subtitles": "embed", "subtitleLanguage": "ta", "ffmpeg": "C:\\engine", "deno": null, "noPlaylist": false },
+      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
+        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print", "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location", "C:\\engine",
+        "-P", "C:\\Users\\me\\Videos",
+        "-o", "%(title)s [%(id)s].%(ext)s",
+        "-f", "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720]",
+        "--merge-output-format", "mp4",
+        "--write-subs", "--write-auto-subs", "--sub-langs", "ta", "--embed-subs",
+        "--", "https://www.youtube.com/watch?v=xyz"]
+    },
+    {
+      "name": "MP3 with subtitles as .srt",
+      "input": { "url": "https://youtu.be/abc", "preset": "audio-mp3", "folder": "/tmp/out", "template": "%(title)s.%(ext)s", "subtitles": "srt", "subtitleLanguage": "en", "ffmpeg": "/e", "deno": "/e/deno", "noPlaylist": true },
+      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
+        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print", "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location", "/e",
+        "--js-runtimes", "deno:/e/deno",
+        "--no-playlist",
+        "-P", "/tmp/out",
+        "-o", "%(title)s.%(ext)s",
+        "-f", "ba/b",
+        "-x", "--audio-format", "mp3", "--audio-quality", "0",
+        "--write-subs", "--write-auto-subs", "--sub-langs", "en", "--convert-subs", "srt",
+        "--", "https://youtu.be/abc"]
+    },
+    {
+      "name": "M4A ignores 'add to the video' subtitles; unsafe and empty templates fall back",
+      "input": { "url": "https://youtu.be/abc", "preset": "audio-m4a", "folder": "/tmp/out", "template": "../../%(title)s.%(ext)s", "subtitles": "embed", "subtitleLanguage": "en", "ffmpeg": "/e", "deno": null, "noPlaylist": false },
+      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
+        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print", "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location", "/e",
+        "-P", "/tmp/out",
+        "-o", "%(title)s.%(ext)s",
+        "-f", "ba[ext=m4a]/ba/b",
+        "-x", "--audio-format", "m4a",
+        "--", "https://youtu.be/abc"]
+    },
+    {
+      "name": "unknown preset uses the default; blank template falls back",
+      "input": { "url": "https://youtu.be/abc", "preset": "nope", "folder": "/tmp/out", "template": "   ", "subtitles": "off", "subtitleLanguage": "en", "ffmpeg": "/e", "deno": null, "noPlaylist": true },
+      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
+        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print", "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location", "/e",
+        "--no-playlist",
+        "-P", "/tmp/out",
+        "-o", "%(title)s.%(ext)s",
+        "-f", "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b",
+        "--merge-output-format", "mp4",
+        "--", "https://youtu.be/abc"]
+    }
+  ],
+  "info": [
+    {
+      "name": "single video",
+      "input": { "url": "https://www.youtube.com/watch?v=abc&list=PL1", "deno": "/e/deno", "noPlaylist": true },
+      "expect": ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist", "--js-runtimes", "deno:/e/deno", "--no-playlist", "--", "https://www.youtube.com/watch?v=abc&list=PL1"]
+    },
+    {
+      "name": "playlist, no Deno",
+      "input": { "url": "https://www.youtube.com/playlist?list=PL1", "deno": null, "noPlaylist": false },
+      "expect": ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist", "--", "https://www.youtube.com/playlist?list=PL1"]
+    }
+  ]
+}
