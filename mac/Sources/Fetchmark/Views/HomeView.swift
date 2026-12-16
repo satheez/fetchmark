@@ -433,18 +433,26 @@ struct ChoicesView: View {
         return SettingsView.subtitleLanguages
     }
 
+    /// Side by side when the card is wide enough, one under the other when it isn't.
+    /// Decided by the card's own width, so long Tamil labels wrap instead of changing the layout.
+    @State private var wide = true
+
     var body: some View {
-        // Side by side when the window is wide enough, one under the other when it isn't.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 22) {
-                basics.frame(width: Self.leftWidth, alignment: .leading)
-                extras
-            }
-            VStack(alignment: .leading, spacing: 20) {
-                basics
-                extras
+        Group {
+            if wide {
+                HStack(alignment: .top, spacing: 22) {
+                    basics.frame(width: Self.leftWidth, alignment: .leading)
+                    extras
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 20) {
+                    basics
+                    extras
+                }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 700 } action: { wide = $0 }
     }
 
     // MARK: Left: what to save
