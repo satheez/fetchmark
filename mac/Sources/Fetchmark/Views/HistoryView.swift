@@ -11,17 +11,31 @@ struct HistoryView: View {
     var body: some View {
         Group {
             if entries.isEmpty {
-                ContentUnavailableView(model.t("history.title"), systemImage: "clock.arrow.circlepath",
-                                       description: Text(model.t("history.empty")))
+                EmptyPage(icon: "clock.arrow.circlepath", title: model.t("history.title"), text: model.t("history.empty")) {
+                    EmptyView()
+                }
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(entries) { entry in HistoryRow(entry: entry).card(padding: 12) }
+                    LazyVStack(alignment: .leading, spacing: 22) {
+                        ForEach(groups, id: \.title) { group in
+                            VStack(alignment: .leading, spacing: 8) {
+                                FieldTitle(text: group.title).padding(.leading, 6)
+                                VStack(spacing: 0) {
+                                    ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
+                                        if index > 0 { Divider().padding(.leading, 88) }
+                                        HistoryRow(entry: entry).padding(.horizontal, 14).padding(.vertical, 10)
+                                    }
+                                }
+                                .card(padding: 0)
+                            }
+                        }
                     }
-                    .padding(20)
-                    .frame(maxWidth: 900)
+                    .padding(.horizontal, 32)
+                    .padding(.vertical, 20)
+                    .frame(maxWidth: 920)
                     .frame(maxWidth: .infinity)
                 }
+                .scrollContentBackground(.hidden)
             }
         }
         .searchable(text: $search, prompt: model.t("history.search"))
@@ -45,6 +59,21 @@ struct HistoryView: View {
     }
 
     private func reload() { entries = model.history?.search(search) ?? [] }
+
+    /// Today, Yesterday, then one group per day.
+    private var groups: [(title: String, entries: [HistoryEntry])] {
+        let calendar = Calendar.current
+        var result: [(title: String, entries: [HistoryEntry])] = []
+        for entry in entries {
+            let title: String
+            if calendar.isDateInToday(entry.date) { title = model.t("history.today") }
+            else if calendar.isDateInYesterday(entry.date) { title = model.t("history.yesterday") }
+            else { title = entry.date.formatted(date: .long, time: .omitted) }
+            if let last = result.indices.last, result[last].title == title { result[last].entries.append(entry) }
+            else { result.append((title: title, entries: [entry])) }
+        }
+        return result
+    }
 }
 
 struct HistoryRow: View {
@@ -55,15 +84,15 @@ struct HistoryRow: View {
 
     /// "December 16, 2026 · Audio · M4A", and a note when the file is gone.
     private var metadata: String {
-        var bits = [entry.date.formatted(date: .long, time: .omitted), model.presetLabel(entry.format)]
+        var bits = [entry.date.formatted(date: .omitted, time: .shortened), model.presetLabel(entry.format)]
         if entry.status == "done" && !exists { bits.append(model.t("history.missing")) }
         return bits.joined(separator: " · ")
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             ZStack(alignment: .bottomTrailing) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Brand.placeholder(for: entry.title))
+                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Brand.placeholder(for: entry.title))
                     .frame(width: 64, height: 40)
                     .overlay(Image(systemName: entry.format.hasPrefix("audio") ? "music.note" : "play.fill").foregroundStyle(.white))
                 Image(systemName: entry.status == "done" ? "checkmark.circle.fill" : "xmark.octagon.fill")
@@ -71,20 +100,23 @@ struct HistoryRow: View {
                     .offset(x: 5, y: 5)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(entry.title).font(.headline).lineLimit(1)
+                Text(entry.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
                 Text(metadata).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            if exists {
-                Button(model.t("downloads.open")) { model.open(entry.path) }
-                Button(model.t("downloads.showInFinder"), systemImage: "folder") { model.reveal(entry.path) }
-                    .labelStyle(.iconOnly).help(model.t("downloads.showInFinder"))
+            HStack(spacing: 8) {
+                if exists {
+                    Button(model.t("downloads.showInFinder"), systemImage: "folder") { model.reveal(entry.path) }
+                        .buttonStyle(IconButtonStyle()).help(model.t("downloads.showInFinder"))
+                    Button(model.t("downloads.open"), systemImage: "play.fill") { model.open(entry.path) }
+                        .buttonStyle(IconButtonStyle()).help(model.t("downloads.open"))
+                }
+                Button(model.t("history.redownload"), systemImage: "arrow.down") {
+                    model.pendingURL = entry.url
+                    model.page = .download
+                }
+                .buttonStyle(IconButtonStyle(tint: Brand.pink)).help(model.t("history.redownload"))
             }
-            Button(model.t("history.redownload"), systemImage: "arrow.down.circle") {
-                model.pendingURL = entry.url
-                model.page = .download
-            }
-            .labelStyle(.iconOnly).help(model.t("history.redownload"))
         }
         .contextMenu {
             Button(model.t("history.redownload")) { model.pendingURL = entry.url; model.page = .download }

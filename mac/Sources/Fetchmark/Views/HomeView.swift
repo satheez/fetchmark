@@ -17,7 +17,7 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 22) {
                 hero
                 EngineCard()
                 if fetching {
@@ -43,10 +43,13 @@ struct HomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
             }
-            .padding(24)
-            .frame(maxWidth: 900, alignment: .leading)
+            .padding(.horizontal, 32)
+            .padding(.top, 18)
+            .padding(.bottom, 28)
+            .frame(maxWidth: 920, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .scrollContentBackground(.hidden)
         .onAppear {
             if choices == nil { choices = model.defaultChoices() }
             if let demo = model.demoInfo {
@@ -90,170 +93,232 @@ struct HomeView: View {
     // MARK: Parts of the page
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 14) {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
-                    .frame(width: 56, height: 56)
-                    .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(model.t("home.title")).font(.system(size: 26, weight: .bold))
-                    Text(model.t("app.tagline")).foregroundStyle(.white.opacity(0.88))
+                    .frame(width: 54, height: 54)
+                    .shadow(color: Brand.pink.opacity(0.35), radius: 10, y: 4)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.t("home.title"))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                    Text(model.t("app.tagline")).font(.title3).foregroundStyle(.secondary)
                 }
             }
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "link").foregroundStyle(Color.secondary)
-                    TextField("", text: $link, prompt: Text(model.t("home.placeholder")))
-                        .textFieldStyle(.plain)
-                        .font(.title3)
-                        .foregroundStyle(Color.primary)
-                        .onSubmit(fetch)
-                    if !link.isEmpty {
-                        Button(action: clear) { Image(systemName: "xmark.circle.fill") }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Color.secondary)
-                            .help(model.t("home.clear"))
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 46)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-
-                Button(action: paste) {
-                    Label(model.t("home.paste"), systemImage: "doc.on.clipboard")
-                        .padding(.horizontal, 14)
-                        .frame(height: 46)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.2)))
-                }
-                .buttonStyle(.plain)
-
-                Button(action: fetch) {
-                    Text(model.t("home.fetch"))
-                        .fontWeight(.semibold)
-                        .padding(.horizontal, 18)
-                        .frame(height: 46)
-                        .foregroundStyle(Brand.pink)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white))
-                }
-                .buttonStyle(.plain)
-                .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty || fetching || !engine.isReady)
-                .opacity(link.trimmingCharacters(in: .whitespaces).isEmpty || !engine.isReady ? 0.7 : 1)
-            }
+            linkBar
         }
-        .foregroundStyle(.white)
-        .padding(22)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Brand.gradient))
-        .shadow(color: Brand.pink.opacity(0.25), radius: 14, y: 6)
+    }
+
+    @FocusState private var linkFocused: Bool
+
+    private var linkBar: some View {
+        let empty = link.trimmingCharacters(in: .whitespaces).isEmpty
+        return HStack(spacing: 10) {
+            Image(systemName: "link").font(.system(size: 16, weight: .semibold)).foregroundStyle(Brand.pink)
+                .padding(.leading, 6)
+            TextField("", text: $link, prompt: Text(model.t("home.placeholder")))
+                .textFieldStyle(.plain)
+                .font(.system(size: 16))
+                .focused($linkFocused)
+                .onSubmit(fetch)
+            if !empty {
+                Button(model.t("home.clear"), systemImage: "xmark", action: clear)
+                    .buttonStyle(IconButtonStyle(tint: .secondary))
+                    .help(model.t("home.clear"))
+            }
+            Button(action: paste) { Label(model.t("home.paste"), systemImage: "doc.on.clipboard") }
+                .buttonStyle(SoftButtonStyle(height: 40))
+            Button(action: fetch) {
+                HStack(spacing: 6) {
+                    if fetching { ProgressView().controlSize(.small).tint(.white) }
+                    Text(model.t("home.fetch"))
+                    Image(systemName: "arrow.right")
+                }
+            }
+            .buttonStyle(GradientButtonStyle(height: 40))
+            .disabled(empty || fetching || !engine.isReady)
+        }
+        .padding(8)
+        .padding(.leading, 6)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(linkFocused ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Color.primary.opacity(0.1)),
+                              lineWidth: linkFocused ? 2 : 1)
+        }
+        .shadow(color: (linkFocused ? Brand.pink : Color.black).opacity(linkFocused ? 0.25 : 0.08), radius: 16, y: 6)
+        .animation(.easeOut(duration: 0.2), value: linkFocused)
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                Label(model.t("home.sites"), systemImage: "globe").font(.headline)
-                FlowLayout(spacing: 8) {
-                    ForEach(model.shared.sites.popular, id: \.self) { site in
-                        Text(site)
-                            .font(.callout)
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(Capsule().fill(Color.primary.opacity(0.06)))
-                    }
-                }
-                if let url = URL(string: model.shared.sites.listUrl) {
-                    Link(destination: url) { Label(model.t("home.allSites"), systemImage: "arrow.up.right.square") }
-                        .font(.callout)
-                }
-            }
-            .card()
-
-            HStack(alignment: .top, spacing: 12) {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 14) {
                 step(1, "doc.on.clipboard", "home.step1")
                 step(2, "slider.horizontal.3", "home.step2")
                 step(3, "folder", "home.step3")
             }
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Label(model.t("home.sites"), systemImage: "globe").font(.headline)
+                    Spacer()
+                    if let url = URL(string: model.shared.sites.listUrl) {
+                        Link(destination: url) {
+                            Label(model.t("home.allSites"), systemImage: "arrow.up.right")
+                                .font(.callout.weight(.medium))
+                        }
+                        .foregroundStyle(Brand.pink)
+                    }
+                }
+                FlowLayout(spacing: 8) {
+                    ForEach(model.shared.sites.popular, id: \.self) { site in
+                        HStack(spacing: 7) {
+                            Text(String(site.prefix(1)))
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
+                                .frame(width: 20, height: 20)
+                                .background(Circle().fill(Brand.placeholder(for: site)))
+                            Text(site).font(.callout.weight(.medium))
+                        }
+                        .padding(.leading, 5).padding(.trailing, 11).padding(.vertical, 5)
+                        .background(Capsule().fill(Color.primary.opacity(0.055)))
+                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07)))
+                    }
+                }
+            }
+            .card(padding: 20)
         }
     }
 
     private func step(_ n: Int, _ icon: String, _ key: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        HStack(alignment: .top, spacing: 12) {
             ZStack {
-                Circle().fill(Brand.gradient).frame(width: 34, height: 34)
-                Image(systemName: icon).foregroundStyle(.white).font(.system(size: 15, weight: .semibold))
+                RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Brand.gradient).frame(width: 40, height: 40)
+                Image(systemName: icon).foregroundStyle(.white).font(.system(size: 16, weight: .semibold))
             }
-            Text("\(n)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            Text(model.t(key)).font(.callout).fixedSize(horizontal: false, vertical: true)
+            .shadow(color: Brand.pink.opacity(0.25), radius: 6, y: 3)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(String(format: "%02d", n))
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Brand.gradient)
+                Text(model.t(key)).font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .card(padding: 16)
     }
 
-    private func videoCard(_ info: VideoInfo) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 18) {
-                Thumbnail(url: info.thumbnail, seed: info.title, width: 260, duration: info.duration)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(info.title).font(.title2.weight(.bold)).lineLimit(3)
-                    if let channel = info.channel {
-                        Label(channel, systemImage: "person.crop.circle").foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 6) {
-                        if let h = info.maxHeight { Pill(text: h >= 2160 ? "4K" : "\(h)p", systemImage: "sparkles.tv", tint: Brand.violet) }
-                        if !info.subtitleLanguages.isEmpty {
-                            Pill(text: "\(info.subtitleLanguages.count)", systemImage: "captions.bubble", tint: Brand.pink)
-                        }
-                    }
+    /// The top of the video card: the picture, blurred behind the title, with the facts as chips.
+    private func header<Picture: View, Chips: View>(title: String, channel: String?, seed: String, thumbnail: String?,
+                                                    @ViewBuilder picture: () -> Picture,
+                                                    @ViewBuilder chips: () -> Chips) -> some View {
+        HStack(alignment: .center, spacing: 20) {
+            picture()
+                .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let channel {
+                    Label(channel, systemImage: "person.crop.circle.fill")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                HStack(spacing: 6) { chips() }
+                    .padding(.top, 4)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                Rectangle().fill(Brand.placeholder(for: seed))
+                if let thumbnail, let u = URL(string: thumbnail) {
+                    AsyncImage(url: u) { image in
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } placeholder: { Color.clear }
                 }
             }
-            Divider()
-            ChoicesView(choices: binding, info: info, allowSection: true)
-            Divider()
-            footer(title: model.t("home.download"), icon: "arrow.down.circle.fill") {
-                guard let choices else { return }
-                let request = model.request(url: info.url ?? infoURL, choices: choices, noPlaylist: true)
-                model.queue.add(request, title: info.title, thumbnail: info.thumbnail)
-                done()
-            }
+            .blur(radius: 40)
+            .overlay(LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing))
+            .clipped()
         }
-        .card(padding: 20)
+    }
+
+    private func chip(_ text: String, _ icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.system(size: 11.5, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(Capsule().fill(.white.opacity(0.18)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.22)))
+    }
+
+    private func videoCard(_ info: VideoInfo) -> some View {
+        VStack(spacing: 0) {
+            header(title: info.title, channel: info.channel, seed: info.title, thumbnail: info.thumbnail) {
+                Thumbnail(url: info.thumbnail, seed: info.title, width: 240, duration: info.duration)
+            } chips: {
+                if let h = info.maxHeight { chip(h >= 2160 ? "4K" : "\(h)p", "sparkles.tv") }
+                if !info.subtitleLanguages.isEmpty { chip("\(info.subtitleLanguages.count)", "captions.bubble") }
+            }
+            VStack(alignment: .leading, spacing: 18) {
+                ChoicesView(choices: binding, info: info, allowSection: true)
+                footer(title: model.t("home.download"), icon: "arrow.down") {
+                    guard let choices else { return }
+                    let request = model.request(url: info.url ?? infoURL, choices: choices, noPlaylist: true)
+                    model.queue.add(request, title: info.title, thumbnail: info.thumbnail)
+                    done()
+                }
+            }
+            .padding(22)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .modifier(CardBackground(padding: 0, radius: 20))
     }
 
     private func playlistCard(_ info: VideoInfo) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 16) {
+        VStack(spacing: 0) {
+            header(title: info.title, channel: info.channel, seed: info.title, thumbnail: nil) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Brand.placeholder(for: info.title))
-                    Image(systemName: "list.and.film").font(.system(size: 30)).foregroundStyle(.white)
+                    Image(systemName: "list.and.film").font(.system(size: 34)).foregroundStyle(.white)
                 }
-                .frame(width: 120, height: 80)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(info.title).font(.title2.weight(.bold)).lineLimit(2)
-                    if let channel = info.channel { Text(channel).foregroundStyle(.secondary) }
-                    Text(model.t("home.playlistFound", ["count": "\(info.entries.count)"]))
-                }
+                .frame(width: 160, height: 90)
+            } chips: {
+                chip(model.t("home.playlistFound", ["count": "\(info.entries.count)"]), "list.bullet")
             }
-            Divider()
-            ChoicesView(choices: binding, info: info, allowSection: false)
-            Divider()
-            footer(title: model.t("home.choosePlaylist"), icon: "checklist") { showPlaylist = true }
-                .disabled(info.entries.isEmpty)
+            VStack(alignment: .leading, spacing: 18) {
+                ChoicesView(choices: binding, info: info, allowSection: false)
+                footer(title: model.t("home.choosePlaylist"), icon: "checklist") { showPlaylist = true }
+                    .disabled(info.entries.isEmpty)
+            }
+            .padding(22)
         }
-        .card(padding: 20)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .modifier(CardBackground(padding: 0, radius: 20))
     }
 
     private func footer(title: String, icon: String, action: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
-            Label(model.t("home.saveTo", ["folder": (model.saveFolder as NSString).abbreviatingWithTildeInPath]), systemImage: "folder")
+            Image(systemName: "folder.fill").foregroundStyle(Brand.pink)
+            Text(model.t("home.saveTo", ["folder": (model.saveFolder as NSString).abbreviatingWithTildeInPath]))
                 .font(.callout).foregroundStyle(.secondary)
                 .lineLimit(1).truncationMode(.middle)
             Spacer()
             Button(action: action) {
-                Label(title, systemImage: icon).fontWeight(.semibold).padding(.horizontal, 8)
+                Label(title, systemImage: icon)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Brand.pink)
-            .controlSize(.large)
+            .buttonStyle(GradientButtonStyle(height: 42))
             .keyboardShortcut(.defaultAction)
             .disabled(sectionInvalid)
         }
+        .padding(.top, 16)
+        .overlay(alignment: .top) { Divider() }
     }
 
     private var binding: Binding<DownloadChoices> {
@@ -351,56 +416,75 @@ struct ChoicesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 16) {
+            HStack(alignment: .bottom, spacing: 14) {
                 field("home.kind") {
-                    Picker("", selection: Binding(get: { preset.isAudio }, set: switchKind)) {
-                        Text(model.t("home.kindVideo")).tag(false)
-                        Text(model.t("home.kindAudio")).tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 230)
+                    PillPicker(options: [
+                        PillOption(value: false, title: model.t("home.kindVideo"), icon: "film"),
+                        PillOption(value: true, title: model.t("home.kindAudio"), icon: "music.note"),
+                    ], selection: Binding(get: { preset.isAudio }, set: switchKind))
                 }
                 field(preset.isAudio ? "home.audioFormat" : "home.quality") {
-                    Picker("", selection: Binding(get: { choices.preset }, set: choose)) {
-                        ForEach(tiles) { p in Text(model.t(p.label)).tag(p.id) }
+                    FieldMenu(icon: preset.isAudio ? "waveform" : "sparkles.tv", title: model.t(preset.label), width: 230) {
+                        Picker("", selection: Binding(get: { choices.preset }, set: choose)) {
+                            ForEach(tiles) { p in Text(model.t(p.label)).tag(p.id) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .frame(width: 250)
                 }
                 if !preset.isAudio {
                     field("home.format") {
-                        Picker("", selection: $choices.container) {
-                            ForEach(model.shared.presets.containers, id: \.self) { Text(model.t("container.\($0)")).tag($0) }
+                        FieldMenu(icon: "doc", title: model.t("container.\(choices.container)"), width: 210) {
+                            Picker("", selection: $choices.container) {
+                                ForEach(model.shared.presets.containers, id: \.self) { Text(model.t("container.\($0)")).tag($0) }
+                            }
+                            .pickerStyle(.inline)
+                            .labelsHidden()
                         }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .frame(width: 210)
                     }
                 }
                 Spacer(minLength: 0)
             }
 
             // Always one line tall, so the page doesn't jump when the quality changes.
-            Label(preset.help.map { model.t($0) } ?? model.t("home.resolutionHelp"), systemImage: "info.circle")
+            Label(preset.help.map { model.t($0) } ?? model.t("home.resolutionHelp"), systemImage: "info.circle.fill")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
 
-            DisclosureGroup(isExpanded: $showOptions) {
-                options.padding(.top, 12)
-            } label: {
-                Label(model.t("home.options"), systemImage: "slider.horizontal.3").font(.headline)
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) { showOptions.toggle() }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "slider.horizontal.3").foregroundStyle(Brand.pink).frame(width: 18)
+                        Text(model.t("home.options")).font(.system(size: 13, weight: .semibold))
+                        Spacer()
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(showOptions ? 180 : 0))
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 42)
                     .contentShape(Rectangle())
-                    .onTapGesture { withAnimation { showOptions.toggle() } }
+                }
+                .buttonStyle(.plain)
+                if showOptions {
+                    Divider()
+                    options
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.035)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 
     private func field<Content: View>(_ key: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(model.t(key)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 7) {
+            FieldTitle(text: model.t(key))
             content()
         }
     }
@@ -411,81 +495,100 @@ struct ChoicesView: View {
     }
 
     private var options: some View {
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
-            GridRow(alignment: .top) {
-                rowLabel("home.subtitles", "captions.bubble")
-                subtitles
+        VStack(spacing: 0) {
+            OptionRow(icon: "captions.bubble", title: model.t("home.subtitles"),
+                      note: subtitlesUnavailable ? model.t("home.noSubtitles") : nil) {
+                if !subtitlesUnavailable { subtitles }
             }
             if allowSection {
-                GridRow(alignment: .top) {
-                    rowLabel("home.section", "scissors")
+                Divider().padding(.leading, 52)
+                OptionRow(icon: "scissors", title: model.t("home.section"), note: sectionNote, noteIsError: sectionIsInvalid) {
                     section
                 }
             }
-            GridRow {
-                rowLabel("home.sponsorBlock", "forward.end")
-                Picker("", selection: $choices.sponsorBlock) {
-                    ForEach(model.shared.presets.options.sponsorBlock, id: \.self) { Text(model.t("sponsor.\($0)")).tag($0) }
+            Divider().padding(.leading, 52)
+            OptionRow(icon: "forward.end", title: model.t("home.sponsorBlock")) {
+                FieldMenu(icon: "forward.end.fill", title: model.t("sponsor.\(choices.sponsorBlock)"), width: 210) {
+                    Picker("", selection: $choices.sponsorBlock) {
+                        ForEach(model.shared.presets.options.sponsorBlock, id: \.self) { Text(model.t("sponsor.\($0)")).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 }
-                .labelsHidden().frame(width: 250)
             }
-            GridRow {
-                rowLabel("home.embedExtras", "photo.on.rectangle")
-                Toggle("", isOn: $choices.embedExtras).labelsHidden().toggleStyle(.switch)
+            Divider().padding(.leading, 52)
+            OptionRow(icon: "photo.on.rectangle", title: model.t("home.embedExtras")) {
+                Toggle("", isOn: $choices.embedExtras).labelsHidden().toggleStyle(.switch).tint(Brand.pink)
             }
         }
     }
 
-    private func rowLabel(_ key: String, _ icon: String) -> some View {
-        Label(model.t(key), systemImage: icon).frame(width: 220, alignment: .leading)
+    private var subtitlesUnavailable: Bool {
+        if let info, !info.isPlaylist, info.subtitleLanguages.isEmpty { return true }
+        return false
     }
 
-    @ViewBuilder private var subtitles: some View {
-        if let info, !info.isPlaylist, info.subtitleLanguages.isEmpty {
-            Text(model.t("home.noSubtitles")).foregroundStyle(.secondary)
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
+    private var sectionIsInvalid: Bool {
+        ArgumentBuilder.section(start: choices.sectionStart, end: choices.sectionEnd) == .invalid
+    }
+
+    private var sectionNote: String { model.t(sectionIsInvalid ? "home.sectionInvalid" : "home.sectionHelp") }
+
+    private var subtitleModeKey: String {
+        switch choices.subtitles {
+        case "embed": return "settings.subtitlesEmbed"
+        case "srt": return "settings.subtitlesSrt"
+        default: return "settings.subtitlesOff"
+        }
+    }
+
+    private var subtitles: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            FieldMenu(icon: "captions.bubble.fill", title: model.t(subtitleModeKey), width: 210) {
                 Picker("", selection: $choices.subtitles) {
                     Text(model.t("settings.subtitlesOff")).tag("off")
                     if !preset.isAudio { Text(model.t("settings.subtitlesEmbed")).tag("embed") }
                     Text(model.t("settings.subtitlesSrt")).tag("srt")
                 }
-                .labelsHidden().frame(width: 250)
-                if choices.subtitles != "off" {
-                    Menu {
-                        ForEach(languages, id: \.self) { code in
-                            Toggle(LanguageNames.name(code), isOn: Binding(
-                                get: { choices.subtitleLanguages.contains(code) },
-                                set: { on in
-                                    if on { if !choices.subtitleLanguages.contains(code) { choices.subtitleLanguages.append(code) } }
-                                    else if choices.subtitleLanguages.count > 1 { choices.subtitleLanguages.removeAll { $0 == code } }
-                                }))
-                        }
-                    } label: {
-                        Label(choices.subtitleLanguages.map(LanguageNames.short).joined(separator: ", "), systemImage: "globe")
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+            if choices.subtitles != "off" {
+                FieldMenu(icon: "globe", title: choices.subtitleLanguages.map(LanguageNames.short).joined(separator: ", "), width: 210) {
+                    ForEach(languages, id: \.self) { code in
+                        Toggle(LanguageNames.name(code), isOn: Binding(
+                            get: { choices.subtitleLanguages.contains(code) },
+                            set: { on in
+                                if on { if !choices.subtitleLanguages.contains(code) { choices.subtitleLanguages.append(code) } }
+                                else if choices.subtitleLanguages.count > 1 { choices.subtitleLanguages.removeAll { $0 == code } }
+                            }))
                     }
-                    .frame(width: 250)
-                    Toggle(model.t("home.autoSubtitles"), isOn: $choices.autoSubtitles).toggleStyle(.checkbox)
                 }
+                Toggle(model.t("home.autoSubtitles"), isOn: $choices.autoSubtitles)
+                    .toggleStyle(.checkbox)
+                    .font(.callout)
             }
         }
     }
 
     private var section: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(model.t("home.sectionFrom")).foregroundStyle(.secondary)
-                TextField("0:00", text: $choices.sectionStart).frame(width: 80).textFieldStyle(.roundedBorder)
-                Text(model.t("home.sectionTo")).foregroundStyle(.secondary)
-                TextField(Formatting.duration(info?.duration).isEmpty ? "" : Formatting.duration(info?.duration),
-                          text: $choices.sectionEnd).frame(width: 80).textFieldStyle(.roundedBorder)
-            }
-            if ArgumentBuilder.section(start: choices.sectionStart, end: choices.sectionEnd) == .invalid {
-                Text(model.t("home.sectionInvalid")).font(.caption).foregroundStyle(.red)
-            } else {
-                Text(model.t("home.sectionHelp")).font(.caption).foregroundStyle(.secondary)
-            }
+        HStack(spacing: 8) {
+            Text(model.t("home.sectionFrom")).font(.callout).foregroundStyle(.secondary)
+            timeField("0:00", text: $choices.sectionStart)
+            Text(model.t("home.sectionTo")).font(.callout).foregroundStyle(.secondary)
+            timeField(Formatting.duration(info?.duration), text: $choices.sectionEnd)
         }
+    }
+
+    private func timeField(_ prompt: String, text: Binding<String>) -> some View {
+        TextField("", text: text, prompt: Text(prompt))
+            .textFieldStyle(.plain)
+            .font(.system(size: 13, weight: .medium).monospacedDigit())
+            .multilineTextAlignment(.center)
+            .frame(width: 70, height: 30)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.06)))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(sectionIsInvalid ? Color.red.opacity(0.7) : Color.primary.opacity(0.1)))
     }
 
     private func switchKind(_ audio: Bool) {
@@ -497,6 +600,36 @@ struct ChoicesView: View {
             let def = model.shared.presets.preset(id: model.defaultPreset)
             choices.preset = (!def.isAudio && def.fits(maxHeight: info?.maxHeight)) ? def.id : "video-best"
         }
+    }
+}
+
+/// One line of "More options": a symbol, a title with an optional note under it, and the control on the right.
+struct OptionRow<Control: View>: View {
+    let icon: String
+    let title: String
+    var note: String?
+    var noteIsError = false
+    @ViewBuilder let control: () -> Control
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Brand.pink)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Brand.pink.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                if let note {
+                    Text(note).font(.caption).foregroundStyle(noteIsError ? Color.red : Color.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 12)
+            control()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }
 

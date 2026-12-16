@@ -183,6 +183,9 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
     }
 
     private func engineRow(_ name: String, installed: Bool, detail: String?) -> some View {

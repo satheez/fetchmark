@@ -9,22 +9,8 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { Optional(model.page) }, set: { if let p = $0 { model.page = p } })) {
-                Section {
-                    ForEach(Page.allCases) { page in
-                        Label(model.t("nav.\(page.rawValue)"), systemImage: page.icon)
-                            .badge(page == .downloads ? queue.activeCount : 0)
-                            .tag(page)
-                    }
-                } header: {
-                    HStack(spacing: 8) {
-                        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 24, height: 24)
-                        Text(model.t("app.name")).font(.headline).foregroundStyle(.primary)
-                    }
-                    .padding(.bottom, 6)
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+            Sidebar()
+                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
             Group {
                 switch model.page {
@@ -35,6 +21,8 @@ struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(AmbientBackground())
+            .toolbarBackground(.hidden, for: .windowToolbar)
         }
         .tint(Brand.pink)
         .navigationTitle(model.t("nav.\(model.page.rawValue)"))
@@ -50,6 +38,94 @@ struct ContentView: View {
                 await engine.install()
             }
         }
+    }
+}
+
+/// The app's name, the pages, and how the downloads and the engine are doing.
+struct Sidebar: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var engine: EngineManager
+    @EnvironmentObject var queue: DownloadQueue
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 30, height: 30)
+                    .shadow(color: Brand.pink.opacity(0.3), radius: 4, y: 2)
+                Text(model.t("app.name")).font(.system(size: 16, weight: .bold, design: .rounded))
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 14)
+
+            ForEach(Page.allCases) { page in item(page) }
+
+            Spacer()
+
+            if queue.activeCount > 0 {
+                activity
+            }
+            HStack(spacing: 6) {
+                Circle().fill(engine.isReady ? Color.green : Color.orange).frame(width: 7, height: 7)
+                Text(engine.isReady ? "yt-dlp \(engine.ytdlpVersion ?? "")" : model.t("engine.setupTitle"))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 12)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func item(_ page: Page) -> some View {
+        let on = model.page == page
+        return Button {
+            model.page = page
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: page.icon).font(.system(size: 14, weight: .semibold)).frame(width: 20)
+                Text(model.t("nav.\(page.rawValue)")).font(.system(size: 13, weight: on ? .semibold : .medium))
+                Spacer(minLength: 4)
+                if page == .downloads && queue.activeCount > 0 {
+                    Text("\(queue.activeCount)")
+                        .font(.caption.weight(.bold)).monospacedDigit()
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Capsule().fill(on ? Color.white.opacity(0.25) : Brand.pink.opacity(0.15)))
+                        .foregroundStyle(on ? Color.white : Brand.pink)
+                }
+            }
+            .foregroundStyle(on ? Color.white : Color.primary.opacity(0.85))
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background {
+                if on {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Brand.gradient)
+                        .shadow(color: Brand.pink.opacity(0.3), radius: 6, y: 3)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// How far the running downloads have got, all together.
+    private var activity: some View {
+        let running = queue.items.filter(\.isActive)
+        let fractions = running.compactMap(\.fraction)
+        let overall = fractions.isEmpty ? nil : fractions.reduce(0, +) / Double(running.count)
+        return Button { model.page = .downloads } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(Brand.pink)
+                    Text("\(model.t("downloads.downloading")) · \(running.count)").font(.caption.weight(.semibold))
+                }
+                GradientProgress(fraction: overall)
+            }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -80,8 +156,7 @@ struct NoticeSheet: View {
                     Task { await model.engine.install() }
                 }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .tint(Brand.pink)
+                .buttonStyle(GradientButtonStyle())
                 .disabled(!agreed)
             }
         }
@@ -102,7 +177,7 @@ struct EngineCard: View {
         case .working(let message, let fraction):
             card {
                 Text(message)
-                if let fraction { ProgressView(value: fraction) } else { ProgressView().progressViewStyle(.linear) }
+                GradientProgress(fraction: fraction)
             }
         case .failed(let message):
             card {
@@ -113,8 +188,7 @@ struct EngineCard: View {
             card {
                 Text(model.t("engine.setupText")).foregroundStyle(.secondary)
                 Button(model.t("engine.setup")) { Task { await engine.install() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Brand.pink)
+                    .buttonStyle(GradientButtonStyle())
             }
         }
     }
