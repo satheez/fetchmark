@@ -277,8 +277,13 @@ struct HomeView: View {
             }
             .overlay(LinearGradient(colors: [.black.opacity(0.6), .black.opacity(0.3)], startPoint: .leading, endPoint: .trailing))
             .clipped()
+            // .clipped() hides the picture past the header but doesn't stop it taking clicks there. A wide thumbnail
+            // filled into the short header reaches up over the link bar, so without this the box, its clear button
+            // and Paste stop responding once a video is shown.
+            .allowsHitTesting(false)
         }
         .clipped()
+        .contentShape(Rectangle())
     }
 
     private func chip(_ text: String, _ icon: String) -> some View {
