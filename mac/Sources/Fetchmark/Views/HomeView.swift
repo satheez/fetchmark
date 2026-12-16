@@ -64,6 +64,10 @@ struct HomeView: View {
                 useClipboard()
             }
         }
+        .onChange(of: model.demoFetching) { _, on in
+            fetching = on
+            if on { info = nil; link = ScreenshotTour.demoVideo.url ?? "" }
+        }
         .onChange(of: model.demoInfo) { _, demo in
             info = demo
             link = demo?.url ?? ""
@@ -481,6 +485,8 @@ struct ChoicesView: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
+            .onAppear { if model.demoShowOptions { showOptions = true } }
+            .onChange(of: model.demoShowOptions) { _, on in showOptions = on }
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.035)))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

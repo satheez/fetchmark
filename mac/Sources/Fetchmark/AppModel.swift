@@ -64,6 +64,9 @@ final class AppModel: ObservableObject {
     @Published var proxy: String { didSet { defaults.set(proxy, forKey: "proxy") } }
     /// Sample video for the README pictures.
     @Published var demoInfo: VideoInfo?
+    /// For the screenshots: show the "getting video info" card, and open More options.
+    @Published var demoFetching = false
+    @Published var demoShowOptions = false
     @Published var theme: String { didSet { defaults.set(theme, forKey: "theme"); applyTheme() } }
     @Published var language: String {
         didSet { defaults.set(language, forKey: "language"); strings = Strings(table: shared.strings, language: language) }

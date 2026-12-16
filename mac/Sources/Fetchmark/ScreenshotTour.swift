@@ -36,6 +36,9 @@ enum ScreenshotTour {
 
         model.page = .download
         await capture(window, as: "mac-home.png", in: folder)
+        model.demoFetching = true
+        await capture(window, as: "mac-fetching.png", in: folder)
+        model.demoFetching = false
         model.demoInfo = demoVideo
         let pages: [(Page, String, String, String)] = [
             (.download, "en", "light", "mac-download.png"),
@@ -52,6 +55,15 @@ enum ScreenshotTour {
             model.page = page
             await capture(window, as: name, in: folder)
         }
+        // A real picture and More options open, to check that the picture stays inside the header.
+        model.language = "en"
+        model.theme = "dark"
+        model.page = .download
+        model.demoInfo = withPicture
+        model.demoShowOptions = true
+        try? await Task.sleep(for: .seconds(3))
+        await capture(window, as: "mac-download-options.png", in: folder)
+        model.demoShowOptions = false
         model.theme = "system"
         note("Done", folder)
         NSApp.terminate(nil)
@@ -60,6 +72,11 @@ enum ScreenshotTour {
     static let demoVideo = VideoInfo(
         isPlaylist: false, id: "aqz-KE-bpKQ", title: "Big Buck Bunny (open movie, CC BY 3.0)", channel: "Blender Foundation",
         duration: 635, thumbnail: nil, url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+        subtitleLanguages: ["de", "en", "fr", "ta"], maxHeight: 2160, entries: [])
+
+    static let withPicture = VideoInfo(
+        isPlaylist: false, id: "aqz-KE-bpKQ", title: "Big Buck Bunny (open movie, CC BY 3.0)", channel: "Blender Foundation",
+        duration: 635, thumbnail: "https://i.ytimg.com/vi/aqz-KE-bpKQ/maxresdefault.jpg", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
         subtitleLanguages: ["de", "en", "fr", "ta"], maxHeight: 2160, entries: [])
 
     private static func addSamples(_ model: AppModel) {
