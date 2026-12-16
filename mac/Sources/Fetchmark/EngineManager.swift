@@ -151,7 +151,7 @@ final class EngineManager: ObservableObject {
         return nil
     }
 
-    static func checkHTTP(_ response: URLResponse?, _ name: String) throws {
+    nonisolated static func checkHTTP(_ response: URLResponse?, _ name: String) throws {
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw EngineError.message("\(name): the server answered \(http.statusCode).")
         }
