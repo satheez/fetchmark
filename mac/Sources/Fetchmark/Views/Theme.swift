@@ -344,6 +344,7 @@ struct Thumbnail: View {
             }
             .frame(width: width, height: width * 9 / 16)
             .clipped()
+            .contentShape(Rectangle())
             if let duration, duration > 0 {
                 Text(Formatting.duration(duration))
                     .font(.caption2.weight(.semibold)).monospacedDigit()
@@ -355,5 +356,6 @@ struct Thumbnail: View {
         }
         .frame(width: width, height: width * 9 / 16)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
