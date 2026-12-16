@@ -244,6 +244,7 @@ struct HomeView: View {
                 }
             }
             .blur(radius: 40)
+            .scaleEffect(1.5)
             .overlay(LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing))
             .clipped()
         }
@@ -424,7 +425,7 @@ struct ChoicesView: View {
                     ], selection: Binding(get: { preset.isAudio }, set: switchKind))
                 }
                 field(preset.isAudio ? "home.audioFormat" : "home.quality") {
-                    FieldMenu(icon: preset.isAudio ? "waveform" : "sparkles.tv", title: model.t(preset.label), width: 230) {
+                    FieldMenu(icon: preset.isAudio ? "waveform" : "sparkles.tv", title: model.t(preset.label), width: 220) {
                         Picker("", selection: Binding(get: { choices.preset }, set: choose)) {
                             ForEach(tiles) { p in Text(model.t(p.label)).tag(p.id) }
                         }
@@ -434,7 +435,7 @@ struct ChoicesView: View {
                 }
                 if !preset.isAudio {
                     field("home.format") {
-                        FieldMenu(icon: "doc", title: model.t("container.\(choices.container)"), width: 210) {
+                        FieldMenu(icon: "doc", title: model.t("container.\(choices.container)"), width: 245) {
                             Picker("", selection: $choices.container) {
                                 ForEach(model.shared.presets.containers, id: \.self) { Text(model.t("container.\($0)")).tag($0) }
                             }
