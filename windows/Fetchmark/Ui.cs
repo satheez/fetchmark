@@ -23,6 +23,7 @@ public abstract class Observable : INotifyPropertyChanged
 public sealed class Command(Action<object?> run, Func<object?, bool>? can = null) : ICommand
 {
     public Command(Action run) : this(_ => run()) { }
+    public Command(Action run, Func<object?, bool> can) : this(_ => run(), can) { }
 
     public event EventHandler? CanExecuteChanged
     {
