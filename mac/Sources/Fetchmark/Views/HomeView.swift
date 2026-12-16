@@ -623,6 +623,7 @@ struct ChoicesView: View {
             Text(model.t("home.sectionTo")).font(.callout).foregroundStyle(.secondary)
             timeField(Formatting.duration(info?.duration), text: $choices.sectionEnd)
         }
+        .fixedSize()
     }
 
     private func timeField(_ prompt: String, text: Binding<String>) -> some View {

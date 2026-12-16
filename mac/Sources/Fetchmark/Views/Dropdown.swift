@@ -80,7 +80,7 @@ private struct DropdownList<Value: Hashable>: View {
     let items: [DropdownItem<Value>]
     let isSelected: (Value) -> Bool
     let pick: (Value) -> Void
-    var maxHeight: CGFloat = 330
+    var maxHeight: CGFloat = 380
 
     private static var plainRow: CGFloat { 34 }
     private static var noteRow: CGFloat { 48 }
