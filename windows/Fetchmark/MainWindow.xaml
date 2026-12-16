@@ -42,7 +42,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type local:Tile}">
                             <StackPanel>
-                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Help}" Style="{StaticResource Caption}" Margin="0,2,0,0"
                                            Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" />
                             </StackPanel>
@@ -195,14 +195,15 @@
                                 </Button>
                                 <Grid>
                                     <TextBox x:Name="UrlBox" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" FontSize="15" Padding="12,8,40,8"
+                                             Background="White" Foreground="#1B1B1B" CaretBrush="#1B1B1B" BorderThickness="0"
                                              VerticalContentAlignment="Center" AutomationProperties.Name="{Binding L[home.placeholder]}" KeyDown="UrlBox_KeyDown" />
-                                    <TextBlock Text="{Binding L[home.placeholder]}" FontSize="15" Opacity="0.5" Margin="14,0,40,0" VerticalAlignment="Center"
+                                    <TextBlock Text="{Binding L[home.placeholder]}" FontSize="15" Foreground="#1B1B1B" Opacity="0.5" Margin="14,0,40,0" VerticalAlignment="Center"
                                                IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
                                                Visibility="{Binding UrlIsEmpty, Converter={StaticResource Visible}}" />
                                     <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Padding="6,4" Background="Transparent" BorderThickness="0"
                                             Command="{Binding ClearCommand}" ToolTip="{Binding L[home.clear]}" AutomationProperties.Name="{Binding L[home.clear]}"
                                             Visibility="{Binding Url, Converter={StaticResource NotEmpty}}">
-                                        <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="11" />
+                                        <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="11" Foreground="#1B1B1B" />
                                     </Button>
                                 </Grid>
                             </DockPanel>
