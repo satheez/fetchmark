@@ -777,7 +777,7 @@
                                                         Visibility="{Binding IsDone, Converter={StaticResource Visible}}">
                                                     <TextBlock Text="&#xE838;" Style="{StaticResource Glyph}" FontSize="13" />
                                                 </Button>
-                                                <Button Style="{StaticResource RoundGradientButton}" Margin="0,0,6,0"
+                                                <Button Style="{StaticResource RoundBrandButton}" Margin="0,0,6,0"
                                                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                         ToolTip="{Binding DataContext.L[downloads.open], RelativeSource={RelativeSource AncestorType=Window}}"
                                                         Visibility="{Binding IsDone, Converter={StaticResource Visible}}">

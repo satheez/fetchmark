@@ -5,20 +5,29 @@
 A small, free app for Mac and Windows that downloads videos and audio from YouTube and more than a thousand other sites. Paste a link, pick a quality, and it saves the file. It's built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), and the app is available in English and Tamil.
 
 [![Tests](https://github.com/satheez/fetchmark/actions/workflows/ci.yml/badge.svg)](https://github.com/satheez/fetchmark/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-5B21B6.svg)](LICENSE)
+![Mac and Windows](https://img.shields.io/badge/Mac%20%7C%20Windows-DB2777.svg)
+
+## Screenshots
 
 | Mac | Windows |
 | --- | --- |
-| ![Fetchmark on a Mac](docs/images/mac-download.png) | ![Fetchmark on Windows](docs/images/windows-download.png) |
-| ![Downloads on a Mac](docs/images/mac-downloads.png) | ![Downloads on Windows](docs/images/windows-downloads.png) |
+| ![Fetchmark on a Mac: a video with its choices](docs/images/mac-download.png) | ![Fetchmark on Windows: a video with its choices](docs/images/windows-download.png) |
+| ![Only the qualities the video has, with frame rates, on a Mac](docs/images/mac-quality-list.png) | ![Only the qualities the video has, with frame rates, on Windows](docs/images/windows-quality-list.png) |
+| ![Getting a video's details on a Mac](docs/images/mac-fetching.png) | ![Getting a video's details on Windows](docs/images/windows-fetching.png) |
+| ![Downloads on a Mac, with length and size](docs/images/mac-downloads.png) | ![Downloads on Windows, with length and size](docs/images/windows-downloads.png) |
+| ![History on a Mac, grouped by day](docs/images/mac-history.png) | ![History on Windows, grouped by day](docs/images/windows-history.png) |
+| ![Fetchmark in Tamil on a Mac](docs/images/mac-download-tamil.png) | ![Fetchmark in Tamil on Windows](docs/images/windows-download-tamil.png) |
+| ![Dark mode on a Mac](docs/images/mac-download-dark.png) | ![Dark mode on Windows](docs/images/windows-download-dark.png) |
 
-More pictures, including Tamil and dark mode, are in [docs/images](docs/images).
+Every picture is made by the app itself on GitHub's Mac and Windows machines, so they always show the current version. All of them are in [docs/images](docs/images).
 
 > **Please read:** only download videos you own or have permission to save. Downloading can go against YouTube's Terms of Service, and those of other sites, and copyright still applies to what you save. You are responsible for how you use Fetchmark.
 
 ## What it does
 
-- **Paste and go:** paste a link (or copy one, and Fetchmark offers it), see the title, length, thumbnail and best quality on offer, and download.
-- **Video quality:** best available, best for any player (H.264, plays everywhere), or 4K, 1440p, 1080p, 720p, 480p and 360p. Fetchmark only shows the qualities a video actually has. Save as MP4 or MKV.
+- **Paste and go:** paste a link (or copy one, and Fetchmark offers it), see the title, length, thumbnail and best quality on offer, and download. Pasting a new link while one is loading switches to the new one, and after you click Download the box is ready for the next link.
+- **Video quality:** best available, best for any player (H.264, plays everywhere), or 4K, 1440p, 1080p, 720p, 480p and 360p, in a dropdown list. Fetchmark only lists the qualities a video actually has, with their frame rates (for example "Full HD · 60 fps"), so a 1080p video never offers 4K. Save as MP4 or MKV.
 - **Audio only:** M4A, MP3 (best quality), Opus, FLAC or WAV.
 - **Subtitles:** add them to the video or save them as .srt files, in the languages you choose, with or without the auto-generated ones.
 - **Part of a video:** download just a stretch, like 1:30 to 4:00.
@@ -27,8 +36,10 @@ More pictures, including Tamil and dark mode, are in [docs/images](docs/images).
 - **Playlists:** see every video in a playlist, tick the ones you want, and download them together.
 - **Members-only and age-restricted videos:** use your sign-in from a browser on the same computer, for videos you can already watch there.
 - **Speed limit and proxy:** in Settings, if you need them.
-- **Several at once:** up to three downloads run together, with progress, speed and time left. Cancel or retry any of them.
-- **History:** search what you've downloaded, open it, show it in its folder, or download it again.
+- **Several at once:** up to three downloads run together, with progress, speed, time left, the video's length and the file's size. Cancel, retry or remove any of them.
+- **History:** grouped by day. Search what you've downloaded, open it, show it in its folder, or download it again.
+- **Only supported sites:** links to sites yt-dlp doesn't support are turned down at once, without trying to download.
+- **Gentle on sites:** looking up more than 60 links in a minute pauses Paste and Get info for a minute.
 - **English and Tamil, light and dark.**
 - **Keeps itself working:** YouTube changes often, so Fetchmark fetches the latest yt-dlp on first launch, and you can update it from Settings with one click.
 
@@ -74,4 +85,18 @@ Fetchmark is a window around [yt-dlp](https://github.com/yt-dlp/yt-dlp), which d
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+Fetchmark is free and open source under the **MIT License**. Copyright (c) 2026 Satheez. The full text is in [LICENSE](LICENSE).
+
+In plain words, you may:
+
+- use Fetchmark for anything, at home or at work, free of charge;
+- copy it and share it with others;
+- change it, build on it, and publish or sell your own version.
+
+The one condition is that the copyright line and the licence text stay with every copy, including changed versions. Fetchmark comes **with no warranty**: the authors aren't responsible for any problem it causes.
+
+### What the licence doesn't cover
+
+- **The programs Fetchmark downloads** keep their own licences: yt-dlp (The Unlicense), FFmpeg (LGPL 2.1 or later on Windows, GPL 2 or later on Mac) and Deno (MIT). Fetchmark doesn't bundle them; it downloads them from their publishers on first launch and runs them as separate programs, so their licences don't change Fetchmark's. Details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **The libraries inside the Windows app** (Microsoft.Data.Sqlite and SQLitePCLRaw, MIT and Apache 2.0; SQLite, public domain) are listed there too.
+- **The videos and music you download** aren't covered by Fetchmark's licence at all. They belong to whoever made them, and copyright and each site's terms still apply.
