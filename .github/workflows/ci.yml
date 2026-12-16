@@ -78,3 +78,56 @@ jobs:
             ${{ runner.temp }}/mac-self-test/*.log
           retention-days: 14
           if-no-files-found: ignore
+
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test and build
+        shell: pwsh
+        run: ./windows/build.ps1 -Zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fetchmark-windows
+          path: dist/*.zip
+          retention-days: 14
+
+      # Fetches yt-dlp, FFmpeg and Deno into a fresh folder, checks their checksums and runs each one.
+      # Then it tries a real download; YouTube often blocks data-centre computers, so that part only reports.
+      - name: Self-test (engine download and a real download)
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "windows-self-test"
+          $env:FETCHMARK_HOME = Join-Path $dir "home"
+          $p = Start-Process windows/out/x64/Fetchmark.exe -ArgumentList "--self-test", "`"$dir`"" -PassThru -Wait
+          Get-Content (Join-Path $dir "self-test.log") -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Self-test failed with exit code $($p.ExitCode)" }
+
+      - name: Render screenshots
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "windows-screenshots"
+          $p = Start-Process windows/out/x64/Fetchmark.exe -ArgumentList "--screenshots", "`"$dir`"" -PassThru -Wait
+          Get-Content (Join-Path $dir "screenshots.log") -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Screenshots failed with exit code $($p.ExitCode)" }
+          Get-ChildItem $dir -Filter *.png | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fetchmark-windows-logs-and-screenshots
+          path: |
+            ${{ runner.temp }}/windows-screenshots/*.png
+            ${{ runner.temp }}/windows-screenshots/*.log
+            ${{ runner.temp }}/windows-self-test/*.log
+          retention-days: 14
+          if-no-files-found: ignore

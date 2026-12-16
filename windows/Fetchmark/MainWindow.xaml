@@ -1,0 +1,371 @@
+<Window x:Class="Fetchmark.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Fetchmark"
+        Title="Fetchmark" Width="1000" Height="680" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen" Icon="Assets/AppIcon.png">
+    <Grid x:Name="Root">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <DockPanel Grid.Column="0" Margin="10,14,6,14">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,18">
+                <Image Source="Assets/AppIcon.png" Width="30" Height="30" />
+                <TextBlock Text="{Binding L[app.name]}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+            </StackPanel>
+            <ListBox x:Name="Nav" SelectedIndex="{Binding Page, Mode=TwoWay}" BorderThickness="0" Background="Transparent">
+                <ListBoxItem Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding L[nav.download]}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Padding="10,8">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" CornerRadius="9" MinWidth="20" Padding="6,1" Margin="12,0,0,0"
+                                Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                Visibility="{Binding ActiveBadge, Converter={StaticResource NotEmpty}}">
+                            <TextBlock Text="{Binding ActiveBadge}" FontSize="11" Foreground="White" HorizontalAlignment="Center" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding L[nav.downloads]}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+                </ListBoxItem>
+                <ListBoxItem Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE81C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding L[nav.history]}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding L[nav.settings]}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ListBoxItem>
+            </ListBox>
+        </DockPanel>
+
+        <Grid Grid.Column="1" Margin="18,20,24,16">
+            <!-- Engine setup, shown on any page while it isn't ready -->
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Style="{StaticResource Card}" Visibility="{Binding Engine.IsReady, Converter={StaticResource NotVisible}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{Binding L[engine.setup]}" Command="{Binding SetupEngineCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding L[engine.setupTitle]}" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding Engine.Message}" Style="{StaticResource Secondary}" Visibility="{Binding Engine.Message, Converter={StaticResource NotEmpty}}" />
+                        <TextBlock Text="{Binding L[engine.setupText]}" Style="{StaticResource Secondary}" Visibility="{Binding Engine.IsWorking, Converter={StaticResource NotVisible}}" />
+                        <ProgressBar Height="4" Margin="0,10,0,0" Maximum="1" Value="{Binding Engine.Progress, Mode=OneWay, TargetNullValue=0}"
+                                     Visibility="{Binding Engine.IsWorking, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Download -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding Page, Converter={StaticResource PageVisible}, ConverterParameter=0}">
+                <StackPanel>
+                    <TextBlock Text="{Binding L[home.title]}" Style="{StaticResource PageTitle}" />
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="{Binding L[home.fetch]}" Command="{Binding FetchCommand}" Style="{DynamicResource AccentButtonStyle}" Margin="8,0,0,0" MinWidth="96" />
+                        <Button DockPanel.Dock="Right" Content="{Binding L[home.paste]}" Command="{Binding PasteCommand}" Margin="8,0,0,0" />
+                        <TextBox x:Name="UrlBox" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" FontSize="15" Padding="10,7"
+                                 AutomationProperties.Name="{Binding L[home.placeholder]}" KeyDown="UrlBox_KeyDown" />
+                    </DockPanel>
+                    <DockPanel Margin="2,0,0,14" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+                        <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="40" Height="4" Margin="0,0,10,0"
+                                     Visibility="{Binding IsFetching, Converter={StaticResource Visible}}" />
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Opacity" Value="0.75" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsError}" Value="True">
+                                            <Setter Property="Foreground" Value="#D13438" />
+                                            <Setter Property="Opacity" Value="1" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+
+                    <!-- One video -->
+                    <Border Style="{StaticResource Card}" Visibility="{Binding HasVideo, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Left" Width="240" Height="135" CornerRadius="6" ClipToBounds="True" Margin="0,0,18,0"
+                                    Background="{DynamicResource ControlFillColorSecondaryBrush}" VerticalAlignment="Top">
+                                <Grid>
+                                    <TextBlock Text="&#xE714;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="36" Opacity="0.4"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Image Source="{Binding Thumbnail, TargetNullValue={x:Null}}" Stretch="UniformToFill"
+                                           Visibility="{Binding HasThumbnail, Converter={StaticResource Visible}}" />
+                                </Grid>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Info.Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding InfoDetails}" Style="{StaticResource Secondary}" Margin="0,4,0,14" />
+                                <TextBlock Text="{Binding L[home.format]}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Label" SelectedValuePath="Id"
+                                          SelectedValue="{Binding SelectedPreset}" MinWidth="260" HorizontalAlignment="Left" />
+                                <Button Content="{Binding L[home.download]}" Command="{Binding DownloadCommand}" Style="{DynamicResource AccentButtonStyle}"
+                                        HorizontalAlignment="Left" Margin="0,14,0,0" MinWidth="120" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- A playlist -->
+                    <Border Style="{StaticResource Card}" Visibility="{Binding HasPlaylist, Converter={StaticResource Visible}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Info.Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding PlaylistText}" Style="{StaticResource Secondary}" Margin="0,4,0,14" />
+                            <TextBlock Text="{Binding L[home.format]}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Label" SelectedValuePath="Id"
+                                      SelectedValue="{Binding SelectedPreset}" MinWidth="260" HorizontalAlignment="Left" />
+                            <Button Content="{Binding L[home.choosePlaylist]}" Command="{Binding OpenPlaylistCommand}" Style="{DynamicResource AccentButtonStyle}"
+                                    HorizontalAlignment="Left" Margin="0,14,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="{Binding L[notice.text]}" Style="{StaticResource Secondary}" FontSize="12" Margin="2,8,0,0" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Downloads -->
+            <DockPanel Grid.Row="1" Visibility="{Binding Page, Converter={StaticResource PageVisible}, ConverterParameter=1}">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Content="{Binding L[downloads.clearFinished]}" Command="{Binding ClearFinishedCommand}" VerticalAlignment="Top" />
+                    <TextBlock Text="{Binding L[downloads.title]}" Style="{StaticResource PageTitle}" />
+                </DockPanel>
+                <Grid>
+                    <TextBlock Text="{Binding L[downloads.empty]}" Style="{StaticResource Secondary}" Margin="2,0,0,0"
+                               Visibility="{Binding HasDownloads, Converter={StaticResource NotVisible}}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Queue.Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:DownloadItem}">
+                                    <Border Style="{StaticResource Card}" Margin="0,0,4,10">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                <Button Content="{Binding DataContext.L[downloads.open], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding IsDone, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
+                                                <Button Content="{Binding DataContext.L[downloads.showInFolder], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.RevealCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding IsDone, Converter={StaticResource Visible}}" />
+                                                <Button Content="{Binding DataContext.L[settings.update], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.UpdateEngineCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Visibility="{Binding NeedsEngineUpdate, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
+                                                <Button Content="{Binding DataContext.L[downloads.retry], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.RetryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding CanRetry, Converter={StaticResource Visible}}" />
+                                                <Button Content="{Binding DataContext.L[downloads.cancel], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding IsActive, Converter={StaticResource Visible}}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Style="{StaticResource Secondary}" Margin="0,2,0,0">
+                                                    <Run Text="{Binding Preset.Label, Mode=OneWay, Converter={x:Static local:LabelConverter.Instance}}" />
+                                                    <Run Text=" · " />
+                                                    <Run Text="{Binding Detail, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <ProgressBar Height="4" Margin="0,8,0,0" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
+                                                             IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                                             Visibility="{Binding ShowsProgress, Converter={StaticResource Visible}}" />
+                                                <TextBlock Text="{Binding Error}" Foreground="#D13438" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                           Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+
+            <!-- History -->
+            <DockPanel Grid.Row="1" Visibility="{Binding Page, Converter={StaticResource PageVisible}, ConverterParameter=2}">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Content="{Binding L[history.clear]}" Command="{Binding ClearHistoryCommand}" VerticalAlignment="Top" />
+                    <TextBlock Text="{Binding L[history.title]}" Style="{StaticResource PageTitle}" />
+                </DockPanel>
+                <TextBox DockPanel.Dock="Top" Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="10,6" Margin="0,0,0,12"
+                         AutomationProperties.Name="{Binding L[history.search]}" />
+                <Grid>
+                    <TextBlock Text="{Binding L[history.empty]}" Style="{StaticResource Secondary}" Margin="2,0,0,0"
+                               Visibility="{Binding HasHistory, Converter={StaticResource NotVisible}}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding History}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:HistoryRow}">
+                                    <Border Style="{StaticResource Card}" Margin="0,0,4,8" Padding="14,10">
+                                        <Border.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="{Binding PlacementTarget.Tag.L[history.copyLink], RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                          Command="{Binding PlacementTarget.Tag.CopyLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                          CommandParameter="{Binding}" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
+                                        <Border.Tag>
+                                            <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                        </Border.Tag>
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                <Button Content="{Binding DataContext.L[downloads.open], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding FileExists, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
+                                                <Button Content="{Binding DataContext.L[downloads.showInFolder], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.RevealCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding FileExists, Converter={StaticResource Visible}}" Margin="0,0,6,0" />
+                                                <Button Content="{Binding DataContext.L[history.redownload], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.RedownloadCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Secondary}" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+
+            <!-- Settings -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding Page, Converter={StaticResource PageVisible}, ConverterParameter=3}">
+                <StackPanel Margin="0,0,6,0">
+                    <TextBlock Text="{Binding L[nav.settings]}" Style="{StaticResource PageTitle}" />
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[settings.general]}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding L[settings.saveFolder]}" Margin="0,0,0,4" />
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right" Content="{Binding L[settings.choose]}" Command="{Binding ChooseFolderCommand}" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding SaveFolder, Mode=OneWay}" IsReadOnly="True" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding L[settings.defaultFormat]}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding DefaultPreset}"
+                                      MinWidth="260" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding L[settings.filenameTemplate]}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding Template, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Text="{Binding L[settings.filenameHelp]}" Style="{StaticResource Secondary}" FontSize="12" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[settings.subtitles]}" Style="{StaticResource SectionTitle}" />
+                            <ComboBox ItemsSource="{Binding SubtitleChoices}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding Subtitles}"
+                                      MinWidth="260" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding L[settings.subtitleLanguage]}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding SubtitleLanguage, UpdateSourceTrigger=LostFocus}" Width="120" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[settings.appearance]}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding L[settings.theme]}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding ThemeChoices}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding Theme}"
+                                      MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding L[settings.language]}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding LanguageChoices}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding Language}"
+                                      MinWidth="200" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="{Binding L[settings.update]}" Command="{Binding UpdateEngineCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding L[settings.engine]}" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Style="{StaticResource Secondary}">
+                                    <Run Text="yt-dlp" /> <Run Text="{Binding Engine.YtDlpVersion, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding Engine.Message}" Style="{StaticResource Secondary}" Margin="0,4,0,0" />
+                                <ProgressBar Height="4" Margin="0,8,0,0" Maximum="1" Value="{Binding Engine.Progress, Mode=OneWay, TargetNullValue=0}"
+                                             Visibility="{Binding Engine.IsWorking, Converter={StaticResource Visible}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[settings.about]}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding VersionText}" Margin="0,0,0,6" />
+                            <TextBlock Text="{Binding L[settings.aboutText]}" Style="{StaticResource Secondary}" Margin="0,0,0,10" />
+                            <TextBlock Text="{Binding L[settings.legal]}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding L[notice.text]}" Style="{StaticResource Secondary}" Margin="0,0,0,10" />
+                            <TextBlock>
+                                <Hyperlink NavigateUri="https://github.com/satheez/fetchmark" RequestNavigate="Link_RequestNavigate">github.com/satheez/fetchmark</Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Playlist chooser -->
+        <Grid Grid.ColumnSpan="2" Background="#80000000" Visibility="{Binding ShowPlaylist, Converter={StaticResource Visible}}">
+            <Border Style="{StaticResource Card}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Width="620" MaxHeight="560" Padding="20">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Info.Title}" Style="{StaticResource SectionTitle}" TextTrimming="CharacterEllipsis" />
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Content="{Binding L[playlist.selectAll]}" Command="{Binding SelectAllCommand}" Margin="0,0,6,0" />
+                        <Button Content="{Binding L[playlist.selectNone]}" Command="{Binding SelectNoneCommand}" Margin="0,0,12,0" />
+                        <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding SelectedPreset}" MinWidth="220" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button Content="{Binding L[common.cancel]}" Command="{Binding ClosePlaylistCommand}" Margin="0,0,8,0" MinWidth="90" />
+                        <Button Content="{Binding L[home.download]}" Command="{Binding DownloadPlaylistCommand}" Style="{DynamicResource AccentButtonStyle}" MinWidth="110" />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding PlaylistRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:PlaylistRow}">
+                                    <DockPanel Margin="0,2">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Length}" Opacity="0.7" VerticalAlignment="Center" Margin="8,0,4,0" />
+                                        <CheckBox IsChecked="{Binding Selected}">
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        </CheckBox>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- The notice, once, before first use -->
+        <Grid Grid.ColumnSpan="2" Background="#99000000" Visibility="{Binding ShowNotice, Converter={StaticResource Visible}}">
+            <Border Style="{StaticResource Card}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Width="520" Padding="24">
+                <StackPanel>
+                    <Image Source="Assets/AppIcon.png" Width="56" Height="56" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                    <TextBlock Text="{Binding L[notice.title]}" Style="{StaticResource PageTitle}" Margin="0,0,0,8" />
+                    <TextBlock Text="{Binding L[notice.text]}" TextWrapping="Wrap" Margin="0,0,0,16" />
+                    <CheckBox Content="{Binding L[notice.agree]}" IsChecked="{Binding NoticeChecked}" Margin="0,0,0,16" />
+                    <DockPanel>
+                        <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding LanguageChoices}" DisplayMemberPath="Label" SelectedValuePath="Id"
+                                  SelectedValue="{Binding Language}" MinWidth="130" />
+                        <Button Content="{Binding L[notice.continue]}" Command="{Binding AcceptNoticeCommand}" Style="{DynamicResource AccentButtonStyle}"
+                                HorizontalAlignment="Right" MinWidth="110" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

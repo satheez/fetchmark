@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Fetchmark.Core/Fetchmark.Core.csproj" />
+  <Project Path="Fetchmark.Tests/Fetchmark.Tests.csproj" />
+  <Project Path="Fetchmark/Fetchmark.csproj" />
+</Solution>
