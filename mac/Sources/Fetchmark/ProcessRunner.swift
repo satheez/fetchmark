@@ -20,6 +20,12 @@ final class ProcessRunner {
         env["PYTHONUTF8"] = "1"
         // yt-dlp also looks for ffmpeg and Deno on PATH.
         env["PATH"] = executable.deletingLastPathComponent().path + ":" + (env["PATH"] ?? "/usr/bin:/bin")
+        // ffmpeg's TLS library doesn't read the macOS keychain, so it can't check https sites
+        // unless it's pointed at the system's certificate file.
+        if env["SSL_CERT_FILE"] == nil, env["FETCHMARK_NO_CERT_FILE"] == nil,
+           FileManager.default.fileExists(atPath: "/etc/ssl/cert.pem") {
+            env["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"
+        }
         process.environment = env
 
         let out = Pipe(), err = Pipe()

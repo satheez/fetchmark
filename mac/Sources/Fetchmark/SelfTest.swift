@@ -55,6 +55,21 @@ enum SelfTest {
             note((https ? "✓" : "✗") + " ffmpeg https support")
             if !https { return 1 }
         }
+        if let v = try? await ProcessRunner.run(engine.folder.appendingPathComponent("ffmpeg"), ["-hide_banner", "-version"]) {
+            let flags = v.output.components(separatedBy: " ").filter { $0.contains("tls") || $0.contains("ssl") || $0.contains("securetransport") }
+            note("  ffmpeg TLS: " + flags.joined(separator: " "))
+        }
+        // ffmpeg opens https itself for parts of videos. Check it can, without and with the system certificates.
+        let sample = "https://www.w3schools.com/html/mov_bbb.mp4"
+        for withCertificates in [false, true] {
+            if withCertificates { unsetenv("FETCHMARK_NO_CERT_FILE") } else { setenv("FETCHMARK_NO_CERT_FILE", "1", 1) }
+            let p = try? await ProcessRunner.run(engine.folder.appendingPathComponent("ffprobe"),
+                                                 ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", sample])
+            let mark = p?.status == 0 ? "✓" : "!"
+            let said = String(((p?.output ?? "") + (p?.error ?? "")).trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+            note("\(mark) ffprobe over https \(withCertificates ? "with" : "without") the system certificates: \(said)")
+        }
+        unsetenv("FETCHMARK_NO_CERT_FILE")
 
         // YouTube often blocks data-centre computers, so these steps report but don't fail the test,
         // unless FETCHMARK_SELFTEST_STRICT=1.
