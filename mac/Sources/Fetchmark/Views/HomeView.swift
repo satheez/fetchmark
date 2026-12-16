@@ -21,11 +21,8 @@ struct HomeView: View {
                 hero
                 EngineCard()
                 if fetching {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text(model.t("home.fetching")).foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 4)
+                    FetchingCard(host: FetchingCard.host(of: link), text: model.t("home.fetching"), here: model.t("home.thisMac"))
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 }
                 if let message {
                     Label(message, systemImage: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
@@ -33,7 +30,7 @@ struct HomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
                 }
-                if let info, choices != nil {
+                if let info, choices != nil, !fetching {
                     if info.isPlaylist { playlistCard(info) } else { videoCard(info) }
                 } else if !fetching {
                     welcome
@@ -235,19 +232,26 @@ struct HomeView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            ZStack {
-                Rectangle().fill(Brand.placeholder(for: seed))
-                if let thumbnail, let u = URL(string: thumbnail) {
-                    AsyncImage(url: u) { image in
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } placeholder: { Color.clear }
+            // The GeometryReader takes the header's size, so a large picture can't stretch the backdrop past it.
+            GeometryReader { geo in
+                ZStack {
+                    Rectangle().fill(Brand.placeholder(for: seed))
+                    if let thumbnail, let u = URL(string: thumbnail) {
+                        AsyncImage(url: u) { image in
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } placeholder: { Color.clear }
+                        .frame(width: geo.size.width, height: geo.size.height)
+                    }
                 }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
+                .blur(radius: 40)
+                .scaleEffect(1.4)
             }
-            .blur(radius: 40)
-            .scaleEffect(1.5)
-            .overlay(LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing))
+            .overlay(LinearGradient(colors: [.black.opacity(0.6), .black.opacity(0.3)], startPoint: .leading, endPoint: .trailing))
             .clipped()
         }
+        .clipped()
     }
 
     private func chip(_ text: String, _ icon: String) -> some View {
