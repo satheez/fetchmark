@@ -65,7 +65,7 @@
 
                     <TextBlock Text="{Binding QualityTitle, Converter={StaticResource Upper}}" Style="{StaticResource Overline}" />
                     <ComboBox x:Name="QualityBox" ItemsSource="{Binding QualityItems}" SelectedValuePath="Id" SelectedValue="{Binding SelectedPreset}"
-                              ItemTemplate="{StaticResource QualityItem}" HorizontalAlignment="Stretch" MaxDropDownHeight="380"
+                              ItemTemplate="{StaticResource QualityItem}" HorizontalAlignment="Stretch" MaxDropDownHeight="300"
                               AutomationProperties.Name="{Binding QualityTitle}" Margin="0,0,0,16" Padding="12,9" />
 
                     <StackPanel Visibility="{Binding SelectedIsAudio, Converter={StaticResource NotVisible}}">
@@ -138,7 +138,9 @@
                                         </DockPanel>
                                         <TextBlock Text="{Binding L[home.noSubtitles]}" Style="{StaticResource Caption}"
                                                    Visibility="{Binding HasSubtitles, Converter={StaticResource NotVisible}}" />
-                                        <CheckBox Content="{Binding L[home.autoSubtitles]}" IsChecked="{Binding ChosenAutoSubtitles}" Margin="0,8,0,0" />
+                                        <CheckBox IsChecked="{Binding ChosenAutoSubtitles}" Margin="0,8,0,0">
+                                            <TextBlock Text="{Binding L[home.autoSubtitles]}" TextWrapping="Wrap" />
+                                        </CheckBox>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -148,18 +150,24 @@
                                     <Border Style="{StaticResource IconTile}" Margin="0,0,12,0">
                                         <TextBlock Text="&#xE8C6;" Style="{StaticResource Glyph}" Foreground="{StaticResource BrandPinkBrush}" HorizontalAlignment="Center" />
                                     </Border>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding L[home.sectionFrom]}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                        <TextBox Text="{Binding SectionStart, UpdateSourceTrigger=PropertyChanged}" Width="66" AutomationProperties.Name="{Binding L[home.sectionFrom]}" />
-                                        <TextBlock Text="{Binding L[home.sectionTo]}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,6,0" />
-                                        <TextBox Text="{Binding SectionEnd, UpdateSourceTrigger=PropertyChanged}" Width="66" AutomationProperties.Name="{Binding L[home.sectionTo]}" />
-                                    </StackPanel>
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding L[home.section]}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding L[home.sectionHelp]}" Style="{StaticResource Caption}" FontSize="11"
+                                        <TextBlock Text="{Binding L[home.sectionHelp]}" Style="{StaticResource Caption}" FontSize="11" TextWrapping="Wrap"
                                                    Visibility="{Binding SectionInvalid, Converter={StaticResource NotVisible}}" />
                                         <TextBlock Text="{Binding L[home.sectionInvalid]}" Foreground="{StaticResource DangerBrush}" FontSize="11" TextWrapping="Wrap"
                                                    Visibility="{Binding SectionInvalid, Converter={StaticResource Visible}}" />
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding L[home.sectionFrom]}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBox Grid.Column="1" Text="{Binding SectionStart, UpdateSourceTrigger=PropertyChanged}" MinWidth="60" AutomationProperties.Name="{Binding L[home.sectionFrom]}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L[home.sectionTo]}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,6,0" />
+                                            <TextBox Grid.Column="3" Text="{Binding SectionEnd, UpdateSourceTrigger=PropertyChanged}" MinWidth="60" AutomationProperties.Name="{Binding L[home.sectionTo]}" />
+                                        </Grid>
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
@@ -291,8 +299,17 @@
                     <ListBoxItem>
                         <DockPanel>
                             <Border DockPanel.Dock="Right" CornerRadius="9" MinWidth="20" Padding="6,1" Margin="12,0,0,0"
-                                    Background="{StaticResource BrandSoftBrush}"
                                     Visibility="{Binding ActiveBadge, Converter={StaticResource NotEmpty}}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{StaticResource BrandSoftBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                <Setter Property="Background" Value="White" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <TextBlock Text="{Binding ActiveBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource BrandPinkBrush}" HorizontalAlignment="Center" />
                             </Border>
                             <StackPanel Orientation="Horizontal">
@@ -547,14 +564,14 @@
                                         </BeginStoryboard>
                                     </EventTrigger>
                                 </DockPanel.Triggers>
-                                <Border DockPanel.Dock="Left" Width="200" Height="112" CornerRadius="10" Margin="0,0,18,0" Background="{DynamicResource ControlFillColorSecondaryBrush}" />
+                                <Border DockPanel.Dock="Left" Width="200" Height="112" CornerRadius="10" Margin="0,0,18,0" Background="#1F7C3AED" />
                                 <StackPanel>
-                                    <Border Height="14" Width="320" HorizontalAlignment="Left" CornerRadius="7" Margin="0,4,0,12" Background="{DynamicResource ControlFillColorSecondaryBrush}" />
-                                    <Border Height="14" Width="220" HorizontalAlignment="Left" CornerRadius="7" Margin="0,0,0,12" Background="{DynamicResource ControlFillColorSecondaryBrush}" />
-                                    <Border Height="10" Width="140" HorizontalAlignment="Left" CornerRadius="5" Margin="0,0,0,14" Background="{DynamicResource ControlFillColorSecondaryBrush}" />
+                                    <Border Height="14" Width="320" HorizontalAlignment="Left" CornerRadius="7" Margin="0,4,0,12" Background="#1F7C3AED" />
+                                    <Border Height="14" Width="220" HorizontalAlignment="Left" CornerRadius="7" Margin="0,0,0,12" Background="#1F7C3AED" />
+                                    <Border Height="10" Width="140" HorizontalAlignment="Left" CornerRadius="5" Margin="0,0,0,14" Background="#1F7C3AED" />
                                     <StackPanel Orientation="Horizontal">
-                                        <Border Height="20" Width="56" CornerRadius="10" Margin="0,0,6,0" Background="{DynamicResource ControlFillColorSecondaryBrush}" />
-                                        <Border Height="20" Width="56" CornerRadius="10" Background="{DynamicResource ControlFillColorSecondaryBrush}" />
+                                        <Border Height="20" Width="56" CornerRadius="10" Margin="0,0,6,0" Background="#1F7C3AED" />
+                                        <Border Height="20" Width="56" CornerRadius="10" Background="#1F7C3AED" />
                                     </StackPanel>
                                 </StackPanel>
                             </DockPanel>

@@ -319,8 +319,8 @@ public sealed class MainViewModel : Observable
     }
     public bool SelectedIsAudio => Shared.Presets.Find(SelectedPreset).IsAudio;
 
-    public string Container { get => container; set => Set(ref container, value); }
-    public string ChosenSubtitles { get => subtitles; set { if (Set(ref subtitles, value)) Raise(nameof(SubtitlesOn)); } }
+    public string Container { get => container; set => Set(ref container, value ?? container); }
+    public string ChosenSubtitles { get => subtitles; set { if (Set(ref subtitles, value ?? subtitles)) Raise(nameof(SubtitlesOn)); } }
     public bool SubtitlesOn => ChosenSubtitles != "off";
     public string ChosenLanguages { get => subtitleLanguages; set { if (Set(ref subtitleLanguages, value)) Raise(nameof(LanguagesText)); } }
 
@@ -368,7 +368,7 @@ public sealed class MainViewModel : Observable
 
     void LanguagesChanged() => ChosenLanguages = string.Join(",", LanguageRows.Where(r => r.Selected).Select(r => r.Code));
     public bool ChosenAutoSubtitles { get => autoSubtitles; set => Set(ref autoSubtitles, value); }
-    public string ChosenSponsorBlock { get => sponsorBlock; set => Set(ref sponsorBlock, value); }
+    public string ChosenSponsorBlock { get => sponsorBlock; set => Set(ref sponsorBlock, value ?? sponsorBlock); }
     public bool ChosenEmbedExtras { get => embedExtras; set => Set(ref embedExtras, value); }
     public string SectionStart { get => sectionStart; set { if (Set(ref sectionStart, value)) Raise(nameof(SectionInvalid)); } }
     public string SectionEnd { get => sectionEnd; set { if (Set(ref sectionEnd, value)) Raise(nameof(SectionInvalid)); } }
@@ -716,6 +716,7 @@ public sealed class MainViewModel : Observable
         get => Settings.DefaultPreset;
         set
         {
+            if (value == null) return;
             Settings.DefaultPreset = value; Settings.Save(); Raise();
             var p = Shared.Presets.Find(value);
             IsAudioKind = p.IsAudio;
@@ -723,15 +724,15 @@ public sealed class MainViewModel : Observable
         }
     }
     public string Template { get => Settings.Template; set { Settings.Template = value; Settings.Save(); Raise(); } }
-    public string Subtitles { get => Settings.Subtitles; set { Settings.Subtitles = value; Settings.Save(); Raise(); ChosenSubtitles = value; } }
+    public string Subtitles { get => Settings.Subtitles; set { if (value == null) return; Settings.Subtitles = value; Settings.Save(); Raise(); ChosenSubtitles = value; } }
     public string SubtitleLanguages
     {
         get => Settings.SubtitleLanguages;
         set { Settings.SubtitleLanguages = ArgumentBuilder.CleanLanguages(value); Settings.Save(); Raise(); ChosenLanguages = Settings.SubtitleLanguages; }
     }
     public bool AutoSubtitles { get => Settings.AutoSubtitles; set { Settings.AutoSubtitles = value; Settings.Save(); Raise(); ChosenAutoSubtitles = value; } }
-    public string DefaultContainer { get => Settings.Container; set { Settings.Container = value; Settings.Save(); Raise(); Container = value; } }
-    public string SponsorBlock { get => Settings.SponsorBlock; set { Settings.SponsorBlock = value; Settings.Save(); Raise(); ChosenSponsorBlock = value; } }
+    public string DefaultContainer { get => Settings.Container; set { if (value == null) return; Settings.Container = value; Settings.Save(); Raise(); Container = value; } }
+    public string SponsorBlock { get => Settings.SponsorBlock; set { if (value == null) return; Settings.SponsorBlock = value; Settings.Save(); Raise(); ChosenSponsorBlock = value; } }
     public bool EmbedExtras { get => Settings.EmbedExtras; set { Settings.EmbedExtras = value; Settings.Save(); Raise(); ChosenEmbedExtras = value; } }
     public string CookiesBrowser { get => Settings.CookiesBrowser; set { Settings.CookiesBrowser = value ?? ""; Settings.Save(); Raise(); } }
     public string SpeedLimit { get => Settings.SpeedLimit; set { Settings.SpeedLimit = value ?? ""; Settings.Save(); Raise(); } }
@@ -741,15 +742,23 @@ public sealed class MainViewModel : Observable
         set { Settings.Proxy = (value ?? "").Trim(); Settings.Save(); Raise(); Raise(nameof(ProxyInvalid)); }
     }
     public bool ProxyInvalid => Settings.Proxy.Length > 0 && ArgumentBuilder.CleanProxy(Settings.Proxy) == null;
-    public string Theme { get => Settings.Theme; set { Settings.Theme = value; Settings.Save(); Raise(); App.ApplyTheme(value); } }
+    public string Theme { get => Settings.Theme; set { if (value == null) return; Settings.Theme = value; Settings.Save(); Raise(); App.ApplyTheme(value); } }
     public string Language
     {
         get => Settings.Language;
         set
         {
+            if (value == null) return;
             Settings.Language = value; Settings.Save();
             L.SetLanguage(value);
             Raise("");   // every label changes
+            // The lists above are rebuilt with new labels; pick the chosen values again once they are in place
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+            {
+                foreach (var name in new[] { nameof(SelectedPreset), nameof(Container), nameof(ChosenSubtitles), nameof(ChosenSponsorBlock),
+                    nameof(DefaultPreset), nameof(DefaultContainer), nameof(Subtitles), nameof(SponsorBlock), nameof(CookiesBrowser),
+                    nameof(SpeedLimit), nameof(Theme), nameof(Language) }) Raise(name);
+            });
             foreach (var i in Queue.Items) Queue.Describe(i);
             RefreshHistory();
         }
