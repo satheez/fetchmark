@@ -53,6 +53,13 @@ struct HistoryRow: View {
 
     var exists: Bool { !entry.path.isEmpty && FileManager.default.fileExists(atPath: entry.path) }
 
+    /// "December 16, 2026 · Audio · M4A", and a note when the file is gone.
+    private var metadata: String {
+        var bits = [entry.date.formatted(date: .long, time: .omitted), model.presetLabel(entry.format)]
+        if entry.status == "done" && !exists { bits.append(model.t("history.missing")) }
+        return bits.joined(separator: " · ")
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
@@ -65,13 +72,7 @@ struct HistoryRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.title).font(.headline).lineLimit(1)
-                HStack(spacing: 6) {
-                    Text(entry.date, style: .date)
-                    Text("·")
-                    Text(model.presetLabel(entry.format))
-                    if entry.status == "done" && !exists { Text("· " + model.t("history.missing")) }
-                }
-                .font(.caption).foregroundStyle(.secondary)
+                Text(metadata).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             if exists {
