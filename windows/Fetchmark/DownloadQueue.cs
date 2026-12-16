@@ -13,12 +13,20 @@ public sealed class DownloadItem : Observable
     string detail = "", error = "", path = "", errorKind = "", stateText = "", summary = "";
     string title;
 
-    public DownloadItem(string title, Preset preset, DownloadRequest request)
+    public DownloadItem(string title, Preset preset, DownloadRequest request, double? duration = null)
     {
         this.title = title;
         Preset = preset;
         Request = request;
+        Duration = duration;
     }
+
+    double? size;
+    /// <summary>The video's length in seconds, when the site said.</summary>
+    public double? Duration { get; }
+    /// <summary>The file's size in bytes: an estimate while it downloads, the real size once done.</summary>
+    public double? Size { get => size; set => Set(ref size, value); }
+    public double FinishedBytes { get; set; }
 
     /// <summary>The choices made for this download. The folder and network settings are added when it starts.</summary>
     public DownloadRequest Request { get; }
@@ -41,16 +49,21 @@ public sealed class DownloadItem : Observable
         {
             if (!Set(ref state, value)) return;
             Raise(nameof(IsActive)); Raise(nameof(IsDone)); Raise(nameof(IsFailed)); Raise(nameof(CanRetry)); Raise(nameof(IsIndeterminate)); Raise(nameof(ShowsProgress));
+            Raise(nameof(PercentText)); Raise(nameof(IsQueued)); Raise(nameof(IsRunning)); Raise(nameof(CanRemove));
         }
     }
 
-    public double? Fraction { get => fraction; set { if (Set(ref fraction, value)) { Raise(nameof(Percent)); Raise(nameof(IsIndeterminate)); } } }
+    public double? Fraction { get => fraction; set { if (Set(ref fraction, value)) { Raise(nameof(Percent)); Raise(nameof(PercentText)); Raise(nameof(IsIndeterminate)); } } }
     public double Percent => (fraction ?? 0) * 100;
+    public string PercentText => State == DownloadState.Downloading && fraction is double f ? $"{(int)(f * 100)}%" : "";
     public string Detail { get => detail; set => Set(ref detail, value); }
     public string Error { get => error; set { if (Set(ref error, value)) Raise(nameof(HasError)); } }
     public string ErrorKind { get => errorKind; set { if (Set(ref errorKind, value)) Raise(nameof(NeedsEngineUpdate)); } }
     public string Path { get => path; set => Set(ref path, value); }
 
+    public bool IsQueued => State == DownloadState.Queued;
+    public bool IsRunning => State is DownloadState.Starting or DownloadState.Downloading or DownloadState.Processing;
+    public bool CanRemove => !IsActive;
     public bool IsActive => State is DownloadState.Queued or DownloadState.Starting or DownloadState.Downloading or DownloadState.Processing;
     public bool IsDone => State == DownloadState.Done;
     public bool IsFailed => State is DownloadState.Failed or DownloadState.Cancelled;
@@ -70,9 +83,9 @@ public sealed class DownloadQueue(MainViewModel app)
 
     public int ActiveCount => Items.Count(i => i.IsActive);
 
-    public DownloadItem Add(string title, Preset preset, DownloadRequest request)
+    public DownloadItem Add(string title, Preset preset, DownloadRequest request, double? duration = null)
     {
-        var item = new DownloadItem(title, preset, request);
+        var item = new DownloadItem(title, preset, request, duration);
         Items.Insert(0, item);
         Describe(item);
         Pump();
@@ -89,10 +102,18 @@ public sealed class DownloadQueue(MainViewModel app)
         if (!wasRunning) Pump();
     }
 
+    /// <summary>Takes one download off the list, stopping it first if it is still going. A downloaded file stays where it is.</summary>
+    public void Remove(DownloadItem item)
+    {
+        if (item.IsActive) Cancel(item);
+        Items.Remove(item);
+        Pump();
+    }
+
     public void Retry(DownloadItem item)
     {
         if (!item.CanRetry) return;
-        item.Error = ""; item.ErrorKind = ""; item.Fraction = null; item.FinishedParts = 0;
+        item.Error = ""; item.ErrorKind = ""; item.Fraction = null; item.FinishedParts = 0; item.FinishedBytes = 0; item.Size = null;
         item.State = DownloadState.Queued;
         Describe(item);
         Pump();
@@ -160,6 +181,8 @@ public sealed class DownloadQueue(MainViewModel app)
         {
             item.State = DownloadState.Done;
             item.Fraction = 1;
+            try { if (item.Path.Length > 0 && File.Exists(item.Path)) item.Size = new FileInfo(item.Path).Length; }
+            catch (Exception) { /* keep the estimate */ }
             Describe(item);
             app.AddToHistory(item, "done");
         }
@@ -187,6 +210,8 @@ public sealed class DownloadQueue(MainViewModel app)
                 if (u.Status == "finished")
                 {
                     item.FinishedParts++;
+                    item.FinishedBytes += u.Total ?? u.Downloaded ?? 0;
+                    if (item.FinishedBytes > 0) { item.Size = item.FinishedBytes; Describe(item); }
                     item.Fraction = ProgressParser.Overall(item.FinishedParts, null, item.ExpectedParts) ?? item.Fraction;
                     break;
                 }
@@ -196,10 +221,12 @@ public sealed class DownloadQueue(MainViewModel app)
                     Describe(item);
                 }
                 item.Fraction = ProgressParser.Overall(item.FinishedParts, u.Fraction, item.ExpectedParts);
+                if (u.Total is double total && item.Size != item.FinishedBytes + total) { item.Size = item.FinishedBytes + total; Describe(item); }
                 var parts = new List<string>();
                 if (u.Speed is { } s) parts.Add(Formatting.Speed(s));
                 if (u.Eta is { } eta) parts.Add(app.L.T("downloads.timeLeft", ("time", Formatting.Duration(eta))));
                 item.Detail = string.Join(" · ", parts);
+                app.RaiseProgress();
                 break;
         }
     }
@@ -218,6 +245,7 @@ public sealed class DownloadQueue(MainViewModel app)
         item.StateText = StateLabel(item.State);
         item.Summary = app.SummaryOf(item);
         if (item.State != DownloadState.Downloading) item.Detail = "";
+        app.RaiseCounts();
     }
 
     string StateLabel(DownloadState state) => state switch

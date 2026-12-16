@@ -1,11 +1,27 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Input;
 using Fetchmark.Core;
 
 namespace Fetchmark;
 
 public sealed record Choice(string Id, string Label);
+/// <summary>One line in the quality list: "1080p", with "Full HD · 60 fps" under it.</summary>
+public sealed record QualityChoice(string Id, string Title, string Note, string Glyph)
+{
+    public bool HasNote => Note.Length > 0;
+}
+
+/// <summary>A subtitle language the video has, ticked when it should be downloaded.</summary>
+public sealed class LanguageRow(string code, string name, Action changed) : Observable
+{
+    bool selected;
+    public string Code { get; } = code;
+    public string Name { get; } = name;
+    public bool Selected { get => selected; set { if (Set(ref selected, value)) changed(); } }
+    public void SetQuietly(bool value) { selected = value; Raise(nameof(Selected)); }
+}
 public sealed record Tile(string Id, string Label, string Help)
 {
     public bool HasHelp => Help.Length > 0;
@@ -24,7 +40,27 @@ public sealed class HistoryRow(HistoryEntry entry, Loc loc, Preset preset)
 {
     public HistoryEntry Entry { get; } = entry;
     public string Title => Entry.Title;
-    public string Subtitle => $"{loc[preset.IsAudio ? "kind.audio" : "kind.video"]} · {loc[preset.Label]} · {Entry.Date.LocalDateTime:g}";
+    public string Subtitle
+    {
+        get
+        {
+            var bits = new List<string> { Entry.Date.LocalDateTime.ToString("t", Culture), loc[preset.IsAudio ? "kind.audio" : "kind.video"], loc[preset.Label] };
+            if (Entry.Status == "done" && !FileExists) bits.Add(loc["history.missing"]);
+            return string.Join(" · ", bits);
+        }
+    }
+    /// <summary>"Today", "Yesterday" or the date, used to group the list by day.</summary>
+    public string Day
+    {
+        get
+        {
+            var day = Entry.Date.LocalDateTime.Date;
+            if (day == DateTime.Today) return loc["history.today"];
+            if (day == DateTime.Today.AddDays(-1)) return loc["history.yesterday"];
+            return day.ToString("D", Culture);
+        }
+    }
+    System.Globalization.CultureInfo Culture => loc.Language == "ta" ? System.Globalization.CultureInfo.GetCultureInfo("ta-IN") : System.Globalization.CultureInfo.CurrentCulture;
     public string StatusText => loc["downloads." + Entry.Status];
     public bool IsDone => Entry.Status == "done";
     public bool IsAudio => preset.IsAudio;
@@ -58,8 +94,8 @@ public sealed class MainViewModel : Observable
         catch (Exception) { history = null; }
         ResetChoices();
 
-        FetchCommand = new Command(() => _ = FetchInfo(), _ => !IsFetching);
-        PasteCommand = new Command(Paste);
+        FetchCommand = new Command(() => _ = FetchInfo(), _ => !UrlIsEmpty && !IsPaused);
+        PasteCommand = new Command(Paste, _ => !IsPaused);
         DownloadCommand = new Command(DownloadVideo, _ => HasVideo && !SectionInvalid);
         OpenPlaylistCommand = new Command(() => ShowPlaylist = true);
         ClosePlaylistCommand = new Command(() => ShowPlaylist = false);
@@ -68,6 +104,7 @@ public sealed class MainViewModel : Observable
         DownloadPlaylistCommand = new Command(DownloadPlaylist);
         CancelCommand = new Command(p => { if (p is DownloadItem i) Queue.Cancel(i); });
         RetryCommand = new Command(p => { if (p is DownloadItem i) Queue.Retry(i); });
+        RemoveCommand = new Command(p => { if (p is DownloadItem i) Queue.Remove(i); });
         ClearFinishedCommand = new Command(Queue.ClearFinished);
         OpenCommand = new Command(p => OpenFile(PathOf(p)));
         RevealCommand = new Command(p => Reveal(PathOf(p)));
@@ -79,10 +116,12 @@ public sealed class MainViewModel : Observable
         AcceptNoticeCommand = new Command(AcceptNotice, _ => NoticeChecked);
         ChooseFolderCommand = new Command(ChooseFolder);
         NavigateCommand = new Command(p => { if (p is string s && int.TryParse(s, out var n)) Page = n; });
-        ClearCommand = new Command(() => { Url = ""; Info = null; Show("", false); });
+        ClearCommand = new Command(() => { StopFetch(); Url = ""; Info = null; Show("", false); });
         OpenSitesCommand = new Command(() => OpenLink(Shared.Sites.ListUrl));
         ToggleOptionsCommand = new Command(() => ShowOptions = !ShowOptions);
         Queue.Items.CollectionChanged += (_, _) => RaiseCounts();
+        pauseTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        pauseTimer.Tick += (_, _) => TickPause();
         RefreshHistory();
     }
 
@@ -97,6 +136,7 @@ public sealed class MainViewModel : Observable
     public Command DownloadPlaylistCommand { get; }
     public Command CancelCommand { get; }
     public Command RetryCommand { get; }
+    public Command RemoveCommand { get; }
     public Command ClearFinishedCommand { get; }
     public Command OpenCommand { get; }
     public Command RevealCommand { get; }
@@ -140,21 +180,30 @@ public sealed class MainViewModel : Observable
     string selectedPreset = "video-best";
     string? thumbnail;
 
-    public string Url { get => url; set { if (Set(ref url, value)) Raise(nameof(UrlIsEmpty)); } }
+    public string Url { get => url; set { if (Set(ref url, value)) { Raise(nameof(UrlIsEmpty)); CommandManager.InvalidateRequerySuggested(); } } }
     public bool UrlIsEmpty => Url.Length == 0;
     public string Message { get => message; set { if (Set(ref message, value)) Raise(nameof(HasMessage)); } }
     public bool HasMessage => Message.Length > 0;
     public bool IsError { get => isError; set => Set(ref isError, value); }
-    public bool IsFetching { get => isFetching; set => Set(ref isFetching, value); }
+    public bool IsFetching
+    {
+        get => isFetching;
+        set { if (Set(ref isFetching, value)) { Raise(nameof(ShowWelcome)); Raise(nameof(FetchingHost)); } }
+    }
+    /// <summary>The welcome (sites and steps) shows when nothing is loaded or loading.</summary>
+    public bool ShowWelcome => Info == null && !IsFetching;
+    /// <summary>"youtube.com", shown on the left of the animation while info comes in.</summary>
+    public string FetchingHost => Uri.TryCreate(fetchingUrl, UriKind.Absolute, out var u) ? (u.Host.StartsWith("www.") ? u.Host[4..] : u.Host) : "";
     public VideoInfo? Info
     {
         get => info;
         set
         {
             if (!Set(ref info, value)) return;
-            Raise(nameof(HasVideo)); Raise(nameof(HasPlaylist)); Raise(nameof(HasNoInfo)); Raise(nameof(InfoDetails)); Raise(nameof(PlaylistText));
+            Raise(nameof(HasVideo)); Raise(nameof(HasPlaylist)); Raise(nameof(HasNoInfo)); Raise(nameof(ShowWelcome)); Raise(nameof(InfoDetails)); Raise(nameof(PlaylistText));
             Raise(nameof(DurationText)); Raise(nameof(QualityPill)); Raise(nameof(SubtitlesPill)); Raise(nameof(HasSubtitles));
             Raise(nameof(AvailableSubtitles)); RaiseTiles();
+            FillLanguages();
             Thumbnail = value?.Thumbnail;
             KeepPresetInTiles();
         }
@@ -167,9 +216,9 @@ public sealed class MainViewModel : Observable
     public string InfoDetails => Info == null ? "" :
         string.Join(" · ", new[] { Info.Channel, Formatting.Duration(Info.Duration) }.Where(s => !string.IsNullOrEmpty(s)));
     public string DurationText => Info?.Duration is double d ? Formatting.Duration(d) : "";
-    public string QualityPill => Info?.MaxHeight is int h ? HeightName(h) : "";
+    public string QualityPill => Info is { Qualities.Count: > 0 } ? QualityName(Info.Qualities[0]) : Info?.MaxHeight is int h ? HeightName(h) : "";
     public bool HasSubtitles => Info is { SubtitleLanguages.Count: > 0 };
-    public string SubtitlesPill => Info == null ? "" : $"{L["home.subtitles"]}: {Info.SubtitleLanguages.Count}";
+    public string SubtitlesPill => Info == null ? "" : Info.SubtitleLanguages.Count.ToString();
     public string AvailableSubtitles => Info == null ? "" : string.Join(", ", Info.SubtitleLanguages.Select(LanguageName).Take(12))
                                                               + (Info.SubtitleLanguages.Count > 12 ? ", …" : "");
     public string PlaylistText => Info == null ? "" : L.T("home.playlistFound", ("count", Info.Entries.Count.ToString()));
@@ -177,7 +226,20 @@ public sealed class MainViewModel : Observable
     public bool ShowOptions { get => showOptions; set => Set(ref showOptions, value); }
     public ObservableCollection<PlaylistRow> PlaylistRows { get; } = [];
 
-    static string HeightName(int h) => h >= 2160 ? "4K" : h + "p";
+    static string HeightName(int h) => h >= 4320 ? "8K" : h >= 2160 ? "4K" : h + "p";
+
+    /// <summary>"4K · 60 fps", "1080p", and so on.</summary>
+    string QualityName(QualityLevel q) => q.Fps is int fps ? HeightName(q.Height) + " · " + L.T("home.fps", ("fps", fps.ToString())) : HeightName(q.Height);
+
+    static string SizeName(int h) => h switch
+    {
+        >= 2160 => "quality.uhd",
+        >= 1440 => "quality.qhd",
+        >= 1080 => "quality.fhd",
+        >= 720 => "quality.hd",
+        >= 480 => "quality.sd",
+        _ => "quality.small",
+    };
 
     static string LanguageName(string code)
     {
@@ -213,27 +275,98 @@ public sealed class MainViewModel : Observable
     public bool IsVideoKind { get => !IsAudioKind; set => IsAudioKind = !value; }
     public string QualityTitle => IsAudioKind ? L["home.audioFormat"] : L["home.quality"];
 
-    /// <summary>The qualities that fit this video (no 4K for a 1080p video), or the audio formats.</summary>
-    public List<Tile> Tiles => (IsAudioKind ? Shared.Presets.Audio : Shared.Presets.Video)
-        .Where(p => p.Fits(Info?.MaxHeight))
-        .Select(p => new Tile(p.Id, L[p.Label], p.Help == null ? "" : L[p.Help]))
+    /// <summary>Only the qualities the video really has (no 4K for a 1080p video), or the audio formats.</summary>
+    public List<QualityChoice> QualityItems => (IsAudioKind ? Shared.Presets.Audio : Shared.Presets.Video)
+        .Where(p => p.IsAvailable(Info))
+        .Select(p => new QualityChoice(p.Id, L[p.Label], NoteFor(p), GlyphFor(p)))
         .ToList();
 
-    /// <summary>Tiles with a line of help, shown wide, in up to three equal columns.</summary>
-    public List<Tile> WideTiles => Tiles.Where(t => t.HasHelp).ToList();
-    public int WideColumns => Math.Clamp(WideTiles.Count, 1, 3);
-    /// <summary>Plain resolutions, shown as one row of equal small tiles.</summary>
-    public List<Tile> CompactTiles => Tiles.Where(t => !t.HasHelp).ToList();
-    public int CompactColumns => Math.Max(CompactTiles.Count, 4);
-    public bool HasWideTiles => WideTiles.Count > 0;
-    public bool HasCompactTiles => CompactTiles.Count > 0;
+    string NoteFor(Preset p)
+    {
+        if (p.Height is int h)
+        {
+            var parts = new List<string> { L[SizeName(h)] };
+            if (Info?.Qualities.FirstOrDefault(q => q.Height == h)?.Fps is int fps) parts.Add(L.T("home.fps", ("fps", fps.ToString())));
+            return string.Join(" · ", parts);
+        }
+        if (p.Id == "video-best" && Info is { Qualities.Count: > 0 }) return L.T("home.upTo", ("quality", QualityName(Info.Qualities[0])));
+        return p.Help == null ? "" : L[p.Help];
+    }
 
-    public string SelectedPreset { get => selectedPreset; set { if (Set(ref selectedPreset, value ?? selectedPreset)) Raise(nameof(SelectedIsAudio)); } }
+    static string GlyphFor(Preset p) => p.IsAudio ? "\uE8D6" : p.Id switch
+    {
+        "video-best" => "\uE734",
+        "video-compat" => "\uE73E",
+        _ => "\uE714",
+    };
+
+    /// <summary>The line under the quality and format: what the choice gives, and the site's best sound for audio.</summary>
+    public string HelpText
+    {
+        get
+        {
+            var p = Shared.Presets.Find(SelectedPreset);
+            var text = p.Help != null ? L[p.Help] : L["home.resolutionHelp"];
+            if (p.IsAudio && Info?.AudioKbps is int kbps) text += " · " + L.T("home.sourceAudio", ("kbps", kbps.ToString()));
+            return text;
+        }
+    }
+
+    public string SelectedPreset
+    {
+        get => selectedPreset;
+        set { if (Set(ref selectedPreset, value ?? selectedPreset)) { Raise(nameof(SelectedIsAudio)); Raise(nameof(HelpText)); } }
+    }
     public bool SelectedIsAudio => Shared.Presets.Find(SelectedPreset).IsAudio;
 
     public string Container { get => container; set => Set(ref container, value); }
-    public string ChosenSubtitles { get => subtitles; set => Set(ref subtitles, value); }
-    public string ChosenLanguages { get => subtitleLanguages; set => Set(ref subtitleLanguages, value); }
+    public string ChosenSubtitles { get => subtitles; set { if (Set(ref subtitles, value)) Raise(nameof(SubtitlesOn)); } }
+    public bool SubtitlesOn => ChosenSubtitles != "off";
+    public string ChosenLanguages { get => subtitleLanguages; set { if (Set(ref subtitleLanguages, value)) Raise(nameof(LanguagesText)); } }
+
+    /// <summary>The video's subtitle languages, to tick in the language list.</summary>
+    public ObservableCollection<LanguageRow> LanguageRows { get; } = [];
+    bool showLanguages;
+    public bool ShowLanguages { get => showLanguages; set => Set(ref showLanguages, value); }
+    public string LanguagesText
+    {
+        get
+        {
+            var codes = ArgumentBuilder.CleanLanguages(ChosenLanguages).Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (codes.Length == 0) return "—";
+            var names = codes.Take(2).Select(ShortLanguageName);
+            return string.Join(", ", names) + (codes.Length > 2 ? $" +{codes.Length - 2}" : "");
+        }
+    }
+
+    static string ShortLanguageName(string code)
+    {
+        try
+        {
+            var c = System.Globalization.CultureInfo.GetCultureInfo(code);
+            return c.ThreeLetterISOLanguageName == "ivl" ? code : c.DisplayName;
+        }
+        catch (Exception) { return code; }
+    }
+
+    /// <summary>Lists the video's subtitle languages and ticks the chosen ones, or English, or the first.</summary>
+    void FillLanguages()
+    {
+        LanguageRows.Clear();
+        var available = Info?.SubtitleLanguages ?? [];
+        if (available.Count == 0) return;
+        var wanted = ArgumentBuilder.CleanLanguages(ChosenLanguages).Split(',', StringSplitOptions.RemoveEmptyEntries).Where(available.Contains).ToList();
+        if (wanted.Count == 0) wanted.Add(available.Contains("en") ? "en" : available[0]);
+        foreach (var code in available)
+        {
+            var row = new LanguageRow(code, LanguageName(code), LanguagesChanged);
+            row.SetQuietly(wanted.Contains(code));
+            LanguageRows.Add(row);
+        }
+        ChosenLanguages = string.Join(",", wanted);
+    }
+
+    void LanguagesChanged() => ChosenLanguages = string.Join(",", LanguageRows.Where(r => r.Selected).Select(r => r.Code));
     public bool ChosenAutoSubtitles { get => autoSubtitles; set => Set(ref autoSubtitles, value); }
     public string ChosenSponsorBlock { get => sponsorBlock; set => Set(ref sponsorBlock, value); }
     public bool ChosenEmbedExtras { get => embedExtras; set => Set(ref embedExtras, value); }
@@ -242,17 +375,12 @@ public sealed class MainViewModel : Observable
     public bool SectionInvalid => ArgumentBuilder.GetSection(SectionStart, SectionEnd) == Section.Invalid;
     public string SaveToText => L.T("home.saveTo", ("folder", Settings.SaveFolder));
 
-    void RaiseTiles()
-    {
-        Raise(nameof(Tiles)); Raise(nameof(WideTiles)); Raise(nameof(WideColumns));
-        Raise(nameof(CompactTiles)); Raise(nameof(CompactColumns));
-        Raise(nameof(HasWideTiles)); Raise(nameof(HasCompactTiles));
-    }
+    void RaiseTiles() { Raise(nameof(QualityItems)); Raise(nameof(HelpText)); }
 
     void KeepPresetInTiles()
     {
-        var tiles = Tiles;
-        if (tiles.Count > 0 && !tiles.Any(t => t.Id == SelectedPreset)) SelectedPreset = tiles[0].Id;
+        var items = QualityItems;
+        if (items.Count > 0 && !items.Any(t => t.Id == SelectedPreset)) SelectedPreset = items[0].Id;
     }
 
     /// <summary>Puts the download choices back to the ones in Settings.</summary>
@@ -285,11 +413,13 @@ public sealed class MainViewModel : Observable
             NoPlaylist = noPlaylist,
         };
 
-    /// <summary>"Video · 1080p · MKV · Subtitles en,ta · 1:00–2:30", shown on each download.</summary>
+    /// <summary>"Video · 1080p · 10:35 · 245 MB · MKV · Subtitles en,ta · 1:00–2:30", shown on each download.</summary>
     public string SummaryOf(DownloadItem item)
     {
         var r = item.Request;
         var bits = new List<string> { L[item.Preset.IsAudio ? "kind.audio" : "kind.video"] + " · " + L[item.Preset.Label] };
+        if (Formatting.Duration(item.Duration) is { Length: > 0 } length) bits.Add(length);
+        if (Formatting.Bytes(item.Size) is { Length: > 0 } size) bits.Add((item.IsDone ? "" : "~") + size);
         if (!item.Preset.IsAudio && r.Container != "mp4") bits.Add(r.Container.ToUpperInvariant());
         if (r.Subtitles != "off") bits.Add(L["home.subtitles"] + " " + r.SubtitleLanguages);
         if (ArgumentBuilder.GetSection(r.SectionStart, r.SectionEnd).IsRange)
@@ -297,48 +427,155 @@ public sealed class MainViewModel : Observable
         return string.Join(" · ", bits);
     }
 
+    // Looking up links. A new link stops the lookup that's running, and the old answer is dropped without a word.
+    const int MaxLookups = 60;
+    static readonly TimeSpan LookupWindow = TimeSpan.FromSeconds(60);
+    readonly List<DateTime> lookups = [];
+    readonly System.Windows.Threading.DispatcherTimer pauseTimer;
+    DateTime? pausedUntil;
+    int generation;
+    ProcessRunner? infoRunner;
+    string fetchingUrl = "", infoUrl = "";
+    /// <summary>The link last looked up or downloaded, so the clipboard doesn't put it straight back.</summary>
+    string? lastUsedUrl;
+
+    /// <summary>Too many links were looked up in a minute; Paste and Get info wait until the minute is up.</summary>
+    public bool IsPaused => pausedUntil is DateTime u && u > DateTime.Now;
+    public string PauseText => pausedUntil is DateTime u ? Formatting.Duration(Math.Max(0, Math.Ceiling((u - DateTime.Now).TotalSeconds))) : "";
+    public string PasteTip => IsPaused ? L["home.tooMany"] : L["home.paste"];
+
     async Task FetchInfo()
     {
-        Info = null;
         var link = Links.Normalize(Url);
-        if (link == null) { Show(L["home.invalidUrl"], true); return; }
+        if (link == null)
+        {
+            StopFetch();
+            Info = null;
+            Show(L["home.invalidUrl"], true);
+            return;
+        }
+        if (IsFetching && link == fetchingUrl) return;
+        if (!AllowLookup()) return;
+        StopFetch();
+        Info = null;
         Url = link;
+        fetchingUrl = link;
+        lastUsedUrl = link;
         if (!Engine.IsReady) { Show(L["error.engineMissing"], true); return; }
-        Show(L["home.fetching"], false);
+        Show("", false);
+        var mine = ++generation;
         IsFetching = true;
         try
         {
             var args = Arguments.Info(link, Engine.DenoPath, Links.WantsSingleVideo(link), Settings.CookiesBrowser, Settings.Proxy);
-            var r = await ProcessRunner.Run(Engine.YtDlp, args, Engine.Folder);
-            if (r.Status != 0 || string.IsNullOrWhiteSpace(r.Output)) { Show(FriendlyError(r.Error).Message, true); return; }
-            var parsed = VideoInfo.Parse(r.Output);
-            SectionStart = SectionEnd = "";
+            var runner = new ProcessRunner(Engine.YtDlp, args, Engine.Folder);
+            infoRunner = runner;
+            var status = await runner.Start();
+            if (mine != generation) return;
+            if (status != 0 || string.IsNullOrWhiteSpace(runner.Output)) { Show(FriendlyError(runner.Error).Message, true); return; }
+            var parsed = VideoInfo.Parse(runner.Output);
+            ResetChoices();
+            infoUrl = link;
             Info = parsed;
             PlaylistRows.Clear();
             foreach (var e in parsed.Entries) PlaylistRows.Add(new PlaylistRow(e));
             Show("", false);
         }
-        catch (Exception e) { Show(L.T("error.unknown", ("detail", e.Message)), true); }
-        finally { IsFetching = false; }
+        catch (Exception e)
+        {
+            if (mine == generation) Show(L.T("error.unknown", ("detail", e.Message)), true);
+        }
+        finally
+        {
+            if (mine == generation) { IsFetching = false; infoRunner = null; }
+        }
+    }
+
+    /// <summary>For the screenshots: shows the animation for a link without running yt-dlp.</summary>
+    public void ShowFetching(string link)
+    {
+        Info = null;
+        Url = link;
+        fetchingUrl = link;
+        IsFetching = true;
+    }
+
+    /// <summary>Stops the running lookup quietly.</summary>
+    void StopFetch()
+    {
+        if (!IsFetching) return;
+        generation++;
+        infoRunner?.Cancel();
+        infoRunner = null;
+        IsFetching = false;
+    }
+
+    bool AllowLookup()
+    {
+        var now = DateTime.Now;
+        if (IsPaused) { Show(L["home.tooMany"], true); return false; }
+        lookups.RemoveAll(t => now - t > LookupWindow);
+        if (lookups.Count >= MaxLookups)
+        {
+            pausedUntil = now + LookupWindow;
+            lookups.Clear();
+            Show(L["home.tooMany"], true);
+            RaisePause();
+            pauseTimer.Start();
+            return false;
+        }
+        lookups.Add(now);
+        return true;
+    }
+
+    void TickPause()
+    {
+        if (!IsPaused)
+        {
+            pauseTimer.Stop();
+            pausedUntil = null;
+            if (Message == L["home.tooMany"]) Show("", false);
+        }
+        RaisePause();
+    }
+
+    void RaisePause()
+    {
+        Raise(nameof(IsPaused)); Raise(nameof(PauseText)); Raise(nameof(PasteTip));
+        CommandManager.InvalidateRequerySuggested();
     }
 
     void Show(string text, bool error) { Message = text; IsError = error; }
 
+    /// <summary>Pastes the clipboard and looks it up. The same link that's already loading or shown is left alone;
+    /// any other link stops the lookup that's running and starts a new one.</summary>
     void Paste()
     {
-        if (!Clipboard.ContainsText()) return;
-        Url = Clipboard.GetText().Trim();
-        _ = FetchInfo();
-    }
-
-    /// <summary>When the window comes forward with an empty link box and a link on the clipboard, use it.</summary>
-    public void CheckClipboard()
-    {
-        if (Url.Length > 0 || ShowNotice) return;
+        string text;
         try
         {
             if (!Clipboard.ContainsText()) return;
-            if (Links.Normalize(Clipboard.GetText().Trim()) is { } link)
+            text = Clipboard.GetText().Trim();
+        }
+        catch (Exception) { return; }   // another app holds the clipboard
+        if (Links.Normalize(text) is { } link)
+        {
+            if (IsFetching && link == fetchingUrl) return;
+            if (!IsFetching && Info != null && link == infoUrl) { Url = link; return; }
+        }
+        Url = text;
+        _ = FetchInfo();
+    }
+
+    /// <summary>When the window comes forward with an empty link box and a link on the clipboard, use it,
+    /// unless it's the link that was just used.</summary>
+    public void CheckClipboard()
+    {
+        if (Url.Length > 0 || ShowNotice || Info != null || IsFetching) return;
+        try
+        {
+            if (!Clipboard.ContainsText()) return;
+            if (Links.Normalize(Clipboard.GetText().Trim()) is { } link && link != lastUsedUrl)
             {
                 Url = link;
                 Show(L["home.clipboardFound"], false);
@@ -347,28 +584,60 @@ public sealed class MainViewModel : Observable
         catch (Exception) { /* another app holds the clipboard */ }
     }
 
+    /// <summary>After Download: the box empties and the page is ready for the next link.</summary>
+    void Done()
+    {
+        if (infoUrl.Length > 0) lastUsedUrl = infoUrl;
+        Info = null;
+        infoUrl = "";
+        Url = "";
+        ResetChoices();
+        Show(L["home.added"], false);
+    }
+
     void DownloadVideo()
     {
         if (Info == null || SectionInvalid) return;
         var preset = Shared.Presets.Find(SelectedPreset);
-        Queue.Add(Info.Title, preset, Request(Info.Url ?? Url, preset.Id, noPlaylist: true, withSection: true));
-        Show(L["home.added"], false);
+        Queue.Add(Info.Title, preset, Request(Info.Url ?? Url, preset.Id, noPlaylist: true, withSection: true), Info.Duration);
+        Done();
     }
 
     void DownloadPlaylist()
     {
         var preset = Shared.Presets.Find(SelectedPreset);
         foreach (var row in PlaylistRows.Where(r => r.Selected))
-            Queue.Add(row.Entry.Title, preset, Request(row.Entry.Url, preset.Id, noPlaylist: true, withSection: false));
+            Queue.Add(row.Entry.Title, preset, Request(row.Entry.Url, preset.Id, noPlaylist: true, withSection: false), row.Entry.Duration);
         ShowPlaylist = false;
-        Show(L["home.added"], false);
+        Done();
         Page = 1;
     }
 
     // Downloads page
     public int ActiveCount => Queue.ActiveCount;
     public bool HasDownloads => Queue.Items.Count > 0;
-    public void RaiseCounts() { Raise(nameof(ActiveCount)); Raise(nameof(HasDownloads)); Raise(nameof(ActiveBadge)); }
+    public void RaiseCounts()
+    {
+        Raise(nameof(ActiveCount)); Raise(nameof(HasDownloads)); Raise(nameof(ActiveBadge));
+        Raise(nameof(RunningCount)); Raise(nameof(WaitingCount)); Raise(nameof(DoneCount)); Raise(nameof(HasRunning)); Raise(nameof(RunningText));
+        RaiseProgress();
+    }
+    public void RaiseProgress() => Raise(nameof(OverallPercent));
+    public int RunningCount => Queue.Items.Count(i => i.IsRunning);
+    public int WaitingCount => Queue.Items.Count(i => i.IsQueued);
+    public int DoneCount => Queue.Items.Count(i => i.IsDone);
+    public bool HasRunning => ActiveCount > 0;
+    /// <summary>"Downloading · 2", on the small card at the bottom of the sidebar.</summary>
+    public string RunningText => L["downloads.downloading"].TrimEnd('…', '.') + " · " + ActiveCount;
+    /// <summary>How far the running downloads are, together.</summary>
+    public double OverallPercent
+    {
+        get
+        {
+            var running = Queue.Items.Where(i => i.IsActive).ToList();
+            return running.Count == 0 ? 0 : running.Average(i => i.Percent);
+        }
+    }
     public string ActiveBadge => ActiveCount > 0 ? ActiveCount.ToString() : "";
 
     public (string Kind, string Message) FriendlyError(string stderr)
@@ -384,9 +653,9 @@ public sealed class MainViewModel : Observable
     public ObservableCollection<HistoryRow> History { get; } = [];
     public bool HasHistory => History.Count > 0;
 
-    public void AddToHistory(DownloadItem item, string status)
+    public void AddToHistory(DownloadItem item, string status, DateTimeOffset? when = null)
     {
-        try { history?.Add(new HistoryEntry(0, item.Title, item.Url, item.Preset.Id, item.Path, DateTimeOffset.Now, status)); }
+        try { history?.Add(new HistoryEntry(0, item.Title, item.Url, item.Preset.Id, item.Path, when ?? DateTimeOffset.Now, status)); }
         catch (Exception) { /* history is a convenience */ }
         RefreshHistory();
     }
@@ -395,6 +664,7 @@ public sealed class MainViewModel : Observable
     {
         History.Clear();
         foreach (var e in history?.Search(HistorySearch) ?? []) History.Add(new HistoryRow(e, L, Shared.Presets.Find(e.Format)));
+        Raise(nameof(History));
         Raise(nameof(HasHistory));
     }
 

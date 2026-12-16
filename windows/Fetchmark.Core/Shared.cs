@@ -11,6 +11,14 @@ public sealed record Preset(string Id, string Kind, string Label, string Format,
     [JsonIgnore] public bool CanEmbedThumbnail => Thumbnail ?? true;
     /// <summary>Hides 4K for a 1080p video, and so on. Unknown heights show everything.</summary>
     public bool Fits(int? maxHeight) => Height is not int h || maxHeight is not int m || h <= m;
+    /// <summary>Shows a fixed quality only when the video has it, so a 1080p video lists no 4K or 1440p.
+    /// With no list of formats (playlists, some sites), it goes by the tallest height, or shows everything.</summary>
+    public bool IsAvailable(VideoInfo? info)
+    {
+        if (Height is not int h) return true;
+        if (info is { Qualities.Count: > 0 }) return info.Qualities.Any(q => q.Height == h);
+        return Fits(info?.MaxHeight);
+    }
     /// <summary>Video downloads come as two files (video, then audio) that FFmpeg joins.</summary>
     [JsonIgnore] public int ExpectedParts => IsAudio ? 1 : 2;
 }

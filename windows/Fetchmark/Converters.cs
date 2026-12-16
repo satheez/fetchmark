@@ -26,3 +26,11 @@ public sealed class EmptyToCollapsedConverter : IValueConverter
         string.IsNullOrEmpty(value?.ToString()) ? Visibility.Collapsed : Visibility.Visible;
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>Small headings like QUALITY are written in capitals.</summary>
+public sealed class UpperConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value?.ToString()?.ToUpper(culture) ?? "";
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}

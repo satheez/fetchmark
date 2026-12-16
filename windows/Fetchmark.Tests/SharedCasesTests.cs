@@ -137,6 +137,14 @@ public class SharedCasesTests
             var entries = e.GetProperty("entries").EnumerateArray()
                 .Select(x => new PlaylistEntry(S(x, "id")!, S(x, "title")!, S(x, "url")!, D(x, "duration"))).ToList();
             Assert.Equal(entries, got.Entries);
+            if (e.TryGetProperty("qualities", out var q))
+            {
+                var want = q.EnumerateArray().Select(x => new QualityLevel(x.GetProperty("height").GetInt32(),
+                    x.GetProperty("fps").ValueKind == JsonValueKind.Number ? x.GetProperty("fps").GetInt32() : null)).ToList();
+                Assert.Equal(want, got.Qualities);
+            }
+            if (e.TryGetProperty("audioKbps", out var k))
+                Assert.Equal(k.ValueKind == JsonValueKind.Number ? k.GetInt32() : null, got.AudioKbps);
         }
     }
 

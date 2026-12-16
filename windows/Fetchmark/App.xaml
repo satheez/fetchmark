@@ -9,6 +9,7 @@
         <local:NotVisibleConverter x:Key="NotVisible" />
         <local:PageVisibleConverter x:Key="PageVisible" />
         <local:EmptyToCollapsedConverter x:Key="NotEmpty" />
+        <local:UpperConverter x:Key="Upper" />
 
         <!-- The colours of the logo -->
         <Color x:Key="BrandViolet">#5B21B6</Color>
@@ -142,5 +143,162 @@
         <Style x:Key="CompactTileItem" TargetType="ListBoxItem" BasedOn="{StaticResource TileItem}">
             <Setter Property="MinHeight" Value="40" />
         </Style>
+
+        <SolidColorBrush x:Key="BrandVioletBrush" Color="{StaticResource BrandViolet}" />
+        <SolidColorBrush x:Key="BrandOrangeBrush" Color="{StaticResource BrandOrange}" />
+        <LinearGradientBrush x:Key="BrandGradientFlat" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="{StaticResource BrandViolet}" Offset="0" />
+            <GradientStop Color="{StaticResource BrandPink}" Offset="0.55" />
+            <GradientStop Color="{StaticResource BrandOrange}" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WarmGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#F0845A" Offset="0" />
+            <GradientStop Color="#F6C25B" Offset="1" />
+        </LinearGradientBrush>
+
+        <!-- The gradient button for the main action, rounded like the Mac app -->
+        <Style x:Key="GradientButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="20,9" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Glow" CornerRadius="12" Background="{StaticResource BrandGradientFlat}" Opacity="0.35" Margin="4,6,4,-4">
+                                <Border.Effect>
+                                    <BlurEffect Radius="12" />
+                                </Border.Effect>
+                            </Border>
+                            <Border x:Name="Box" CornerRadius="12" Background="{StaticResource BrandGradientFlat}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="White" />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Opacity" Value="0.9" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Box" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter TargetName="Glow" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A soft grey button, like Paste -->
+        <Style x:Key="SoftButton" TargetType="Button">
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Box" CornerRadius="12" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A round button with one icon, like Remove on a download -->
+        <Style x:Key="RoundButton" TargetType="Button">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Box" CornerRadius="17" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RoundBrandButton" TargetType="Button" BasedOn="{StaticResource RoundButton}">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{StaticResource BrandGradient}" />
+        </Style>
+
+        <!-- A sidebar page: a gradient pill when chosen -->
+        <Style x:Key="NavItem" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid>
+                            <Border x:Name="Glow" CornerRadius="10" Background="{StaticResource BrandGradientFlat}" Opacity="0" Margin="6,8,6,-4">
+                                <Border.Effect>
+                                    <BlurEffect Radius="10" />
+                                </Border.Effect>
+                            </Border>
+                            <Border x:Name="Box" CornerRadius="10" Padding="12,9" Background="Transparent">
+                                <ContentPresenter />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource BrandGradientFlat}" />
+                                <Setter TargetName="Glow" Property="Opacity" Value="0.35" />
+                                <Setter Property="Foreground" Value="White" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Small caps over a group of fields, like QUALITY -->
+        <Style x:Key="Overline" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.6" />
+            <Setter Property="Margin" Value="2,0,0,7" />
+        </Style>
+
+        <!-- A square tile with an icon, used beside each option -->
+        <Style x:Key="IconTile" TargetType="Border">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{StaticResource BrandSoftBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- A pulse for the grey placeholder bars while info comes in -->
+        <Storyboard x:Key="Pulse" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.35" To="0.8" Duration="0:0:0.9" />
+        </Storyboard>
     </Application.Resources>
 </Application>
