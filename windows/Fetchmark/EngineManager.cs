@@ -91,7 +91,7 @@ public sealed class EngineManager(EngineSpec spec, string folder, Func<Loc> loc)
         Progress = 0;
         var sums = await Http.GetStringAsync(source.Sums);
         var expected = Checksums.Find(sums, source.Asset)
-            ?? throw new InvalidOperationException($"{name}: no checksum for {source.Asset}");
+            ?? throw new InvalidOperationException($"{name}: no checksum for {source.Asset} in \"{Shorten(sums)}\"");
 
         var work = AppPaths.Ensure(Path.Combine(Path.GetTempPath(), "Fetchmark-" + Guid.NewGuid().ToString("N")));
         try
@@ -124,6 +124,12 @@ public sealed class EngineManager(EngineSpec spec, string folder, Func<Loc> loc)
         {
             try { Directory.Delete(work, true); } catch (Exception) { /* temporary files */ }
         }
+    }
+
+    static string Shorten(string text)
+    {
+        var flat = string.Join(" / ", text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
+        return flat.Length > 160 ? flat[..160] + "…" : flat;
     }
 
     void Place(string from, string name)

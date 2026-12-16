@@ -9,13 +9,16 @@ public enum Checksums {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         var found: [(hash: String, count: Int)] = []
+        var named = false
         for line in lines {
             let tokens = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            if tokens.contains(where: { baseName($0) == asset }) { named = true }
             guard let hash = tokens.first(where: isHash) else { continue }
             found.append((hash, tokens.count))
             if tokens.contains(where: { $0 != hash && baseName($0) == asset }) { return hash.lowercased() }
         }
-        if found.count == 1 && found[0].count == 1 { return found[0].hash.lowercased() }
+        // One hash in the file, alone on its line or with the file named elsewhere (PowerShell's list format).
+        if found.count == 1 && (found[0].count == 1 || named) { return found[0].hash.lowercased() }
         return nil
     }
 

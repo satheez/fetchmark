@@ -97,7 +97,9 @@ function findChecksum(text, asset) {
     all.push({ h, tokens });
     if (tokens.some((t) => t !== h && base(t) === asset)) return h.toLowerCase();
   }
-  if (all.length === 1 && all[0].tokens.length === 1) return all[0].h.toLowerCase();
+  // One hash in the file, alone on its line or with the file named elsewhere (PowerShell's list format).
+  const named = lines.some((l) => l.split(/\s+/).some((t) => base(t) === asset));
+  if (all.length === 1 && (all[0].tokens.length === 1 || named)) return all[0].h.toLowerCase();
   return null;
 }
 function safeTemplate(t) {

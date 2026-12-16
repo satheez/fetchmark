@@ -1,0 +1,98 @@
+name: Release
+
+# Push a tag such as v0.1.0. mac/Resources/Info.plist, windows/Directory.Build.props and CHANGELOG.md
+# must already have that version. See "Making a release" in CONTRIBUTING.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag, both apps and the changelog agree
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          P=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' mac/Resources/Info.plist)
+          [ "$V" = "$P" ] || { echo "::error::The tag is $V, but mac/Resources/Info.plist says $P"; exit 1; }
+          W=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/Directory.Build.props)
+          [ "$V" = "$W" ] || { echo "::error::The tag is $V, but windows/Directory.Build.props says $W"; exit 1; }
+          grep -q "^## $V" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $V"; exit 1; }
+          echo "V=$V" >> "$GITHUB_ENV"
+
+      - name: Test, and build for Apple silicon and Intel
+        env:
+          FETCHMARK_UNIVERSAL: "1"
+        run: |
+          bash mac/build.sh --zip
+          lipo -archs mac/build/Fetchmark.app/Contents/MacOS/Fetchmark
+          codesign --verify --deep --strict mac/build/Fetchmark.app
+          cd dist && shasum -a 256 "Fetchmark-$V-mac.zip" > "Fetchmark-$V-mac.zip.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/*
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Test and build
+        shell: pwsh
+        run: |
+          ./windows/build.ps1 -Zip
+          $V = "$env:GITHUB_REF_NAME".TrimStart("v")
+          $zip = "dist/Fetchmark-$V-windows-x64.zip"
+          if (-not (Test-Path $zip)) { throw "The tag is $V, but windows/Directory.Build.props has another version." }
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  Fetchmark-$V-windows-x64.zip" | Out-File -Encoding ascii "$zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  publish:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release notes
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          awk -v v="$V" 'index($0, "## " v) == 1 { f = 1; next } /^## / { f = 0 } f' CHANGELOG.md > notes.md
+          cat >> notes.md <<NOTES
+
+          ### Install
+
+          **Mac** (macOS 14 or later): download **Fetchmark-$V-mac.zip**, open it, and drag Fetchmark into Applications. The first time, right-click it and choose **Open**, or go to **System Settings > Privacy & Security** and click **Open Anyway**, because Fetchmark isn't registered with Apple's paid developer program.
+
+          **Windows** (10 or 11, 64-bit): download **Fetchmark-$V-windows-x64.zip**, unzip it and open **Fetchmark.exe**. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+
+          Only download videos you own or have permission to save. The checksums are in the .sha256 files below.
+          NOTES
+          cat notes.md
+      - name: Publish as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A draft, so you can read it over before anyone sees it. Click Publish on GitHub when it looks right.
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          ls -l dist
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --draft --title "Fetchmark $V" --notes-file notes.md
+          fi

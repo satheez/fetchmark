@@ -1,16 +1,70 @@
 {
   "note": "A checksum file's text, the file it should describe, and the SHA-256 each app must find (lower case), or null.",
   "cases": [
-    { "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  yt-dlp_macos\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  yt-dlp.exe\n", "asset": "yt-dlp.exe", "expect": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
-    { "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  yt-dlp_macos\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  yt-dlp.exe\n", "asset": "yt-dlp_macos", "expect": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
-    { "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  yt-dlp_macos.zip\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  yt-dlp_macos\n", "asset": "yt-dlp_macos", "expect": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
-    { "sums": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF\n", "asset": "ffmpeg.zip", "expect": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
-    { "sums": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF  ffmpeg.zip", "asset": "ffmpeg.zip", "expect": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
-    { "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa *ffmpeg-master-latest-win64-lgpl.zip\r\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *ffmpeg-master-latest-win64-gpl.zip\r\n", "asset": "ffmpeg-master-latest-win64-lgpl.zip", "expect": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
-    { "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ./deno-x86_64-pc-windows-msvc.zip", "asset": "deno-x86_64-pc-windows-msvc.zip", "expect": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
-    { "sums": "Algorithm Hash Path\n--------- ---- ----\nSHA256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF C:\\a\\deno-x86_64-pc-windows-msvc.zip", "asset": "deno-x86_64-pc-windows-msvc.zip", "expect": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
-    { "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  other.zip\n", "asset": "ffmpeg.zip", "expect": null },
-    { "sums": "not a hash  ffmpeg.zip", "asset": "ffmpeg.zip", "expect": null },
-    { "sums": "", "asset": "ffmpeg.zip", "expect": null }
+    {
+      "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  yt-dlp_macos\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  yt-dlp.exe\n",
+      "asset": "yt-dlp.exe",
+      "expect": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  yt-dlp_macos\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  yt-dlp.exe\n",
+      "asset": "yt-dlp_macos",
+      "expect": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  yt-dlp_macos.zip\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  yt-dlp_macos\n",
+      "asset": "yt-dlp_macos",
+      "expect": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "sums": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF\n",
+      "asset": "ffmpeg.zip",
+      "expect": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {
+      "sums": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF  ffmpeg.zip",
+      "asset": "ffmpeg.zip",
+      "expect": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {
+      "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa *ffmpeg-master-latest-win64-lgpl.zip\r\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *ffmpeg-master-latest-win64-gpl.zip\r\n",
+      "asset": "ffmpeg-master-latest-win64-lgpl.zip",
+      "expect": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ./deno-x86_64-pc-windows-msvc.zip",
+      "asset": "deno-x86_64-pc-windows-msvc.zip",
+      "expect": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "sums": "Algorithm Hash Path\n--------- ---- ----\nSHA256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF C:\\a\\deno-x86_64-pc-windows-msvc.zip",
+      "asset": "deno-x86_64-pc-windows-msvc.zip",
+      "expect": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {
+      "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  other.zip\n",
+      "asset": "ffmpeg.zip",
+      "expect": null
+    },
+    {
+      "sums": "not a hash  ffmpeg.zip",
+      "asset": "ffmpeg.zip",
+      "expect": null
+    },
+    {
+      "sums": "",
+      "asset": "ffmpeg.zip",
+      "expect": null
+    },
+    {
+      "sums": "\r\nAlgorithm : SHA256\r\nHash      : CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC\r\nPath      : D:\\a\\deno\\deno\\target\\release\\deno-x86_64-pc-windows-msvc.zip\r\n\r\n",
+      "asset": "deno-x86_64-pc-windows-msvc.zip",
+      "expect": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "sums": "Algorithm : SHA256\nHash      : CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC\nPath      : D:\\a\\other.zip\n",
+      "asset": "deno-x86_64-pc-windows-msvc.zip",
+      "expect": null
+    }
   ]
 }

@@ -10,15 +10,18 @@ public static class Checksums
     {
         var lines = text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
         var found = new List<(string Hash, int Count)>();
+        var named = false;
         foreach (var line in lines)
         {
             var tokens = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Any(t => BaseName(t) == asset)) named = true;
             var hash = tokens.FirstOrDefault(IsHash);
             if (hash == null) continue;
             found.Add((hash, tokens.Length));
             if (tokens.Any(t => t != hash && BaseName(t) == asset)) return hash.ToLowerInvariant();
         }
-        return found.Count == 1 && found[0].Count == 1 ? found[0].Hash.ToLowerInvariant() : null;
+        // One hash in the file, alone on its line or with the file named elsewhere (PowerShell's list format).
+        return found.Count == 1 && (found[0].Count == 1 || named) ? found[0].Hash.ToLowerInvariant() : null;
     }
 
     public static string Sha256(string file)
