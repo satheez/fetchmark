@@ -154,7 +154,7 @@ public sealed class MainViewModel : Observable
             if (!Set(ref info, value)) return;
             Raise(nameof(HasVideo)); Raise(nameof(HasPlaylist)); Raise(nameof(HasNoInfo)); Raise(nameof(InfoDetails)); Raise(nameof(PlaylistText));
             Raise(nameof(DurationText)); Raise(nameof(QualityPill)); Raise(nameof(SubtitlesPill)); Raise(nameof(HasSubtitles));
-            Raise(nameof(AvailableSubtitles)); Raise(nameof(Tiles));
+            Raise(nameof(AvailableSubtitles)); RaiseTiles();
             Thumbnail = value?.Thumbnail;
             KeepPresetInTiles();
         }
@@ -204,7 +204,7 @@ public sealed class MainViewModel : Observable
         set
         {
             if (!Set(ref isAudioKind, value)) return;
-            Raise(nameof(IsVideoKind)); Raise(nameof(Tiles)); Raise(nameof(QualityTitle));
+            Raise(nameof(IsVideoKind)); RaiseTiles(); Raise(nameof(QualityTitle));
             var preferred = Shared.Presets.Find(Settings.DefaultPreset);
             SelectedPreset = preferred.IsAudio == value ? preferred.Id : (value ? Shared.Presets.Audio[0].Id : Shared.Presets.Video[0].Id);
             KeepPresetInTiles();
@@ -219,6 +219,15 @@ public sealed class MainViewModel : Observable
         .Select(p => new Tile(p.Id, L[p.Label], p.Help == null ? "" : L[p.Help]))
         .ToList();
 
+    /// <summary>Tiles with a line of help, shown wide, in up to three equal columns.</summary>
+    public List<Tile> WideTiles => Tiles.Where(t => t.HasHelp).ToList();
+    public int WideColumns => Math.Clamp(WideTiles.Count, 1, 3);
+    /// <summary>Plain resolutions, shown as one row of equal small tiles.</summary>
+    public List<Tile> CompactTiles => Tiles.Where(t => !t.HasHelp).ToList();
+    public int CompactColumns => Math.Max(CompactTiles.Count, 4);
+    public bool HasWideTiles => WideTiles.Count > 0;
+    public bool HasCompactTiles => CompactTiles.Count > 0;
+
     public string SelectedPreset { get => selectedPreset; set { if (Set(ref selectedPreset, value ?? selectedPreset)) Raise(nameof(SelectedIsAudio)); } }
     public bool SelectedIsAudio => Shared.Presets.Find(SelectedPreset).IsAudio;
 
@@ -232,6 +241,13 @@ public sealed class MainViewModel : Observable
     public string SectionEnd { get => sectionEnd; set { if (Set(ref sectionEnd, value)) Raise(nameof(SectionInvalid)); } }
     public bool SectionInvalid => ArgumentBuilder.GetSection(SectionStart, SectionEnd) == Section.Invalid;
     public string SaveToText => L.T("home.saveTo", ("folder", Settings.SaveFolder));
+
+    void RaiseTiles()
+    {
+        Raise(nameof(Tiles)); Raise(nameof(WideTiles)); Raise(nameof(WideColumns));
+        Raise(nameof(CompactTiles)); Raise(nameof(CompactColumns));
+        Raise(nameof(HasWideTiles)); Raise(nameof(HasCompactTiles));
+    }
 
     void KeepPresetInTiles()
     {

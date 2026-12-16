@@ -48,8 +48,8 @@ struct ChoiceTile: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(title).font(.headline)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(selected ? Brand.pink : Color.secondary.opacity(0.5))
@@ -60,7 +60,8 @@ struct ChoiceTile: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: note == nil ? 40 : 58, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(minHeight: note == nil ? 40 : 62)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(selected ? Brand.pink.opacity(0.12) : Color.primary.opacity(0.04)))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)

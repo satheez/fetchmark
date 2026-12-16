@@ -114,11 +114,14 @@
         <!-- One quality or audio format to choose -->
         <Style x:Key="TileItem" TargetType="ListBoxItem">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="Margin" Value="4,0,4,8" />
+            <Setter Property="MinHeight" Value="62" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Box" CornerRadius="9" BorderThickness="1.5" Padding="12,9" Width="168" MinHeight="58"
+                        <Border x:Name="Box" CornerRadius="9" BorderThickness="1.5" Padding="12,9" MinHeight="{TemplateBinding MinHeight}"
                                 BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                                 Background="{DynamicResource ControlFillColorDefaultBrush}">
                             <ContentPresenter />
@@ -135,6 +138,9 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+        <Style x:Key="CompactTileItem" TargetType="ListBoxItem" BasedOn="{StaticResource TileItem}">
+            <Setter Property="MinHeight" Value="40" />
         </Style>
     </Application.Resources>
 </Application>

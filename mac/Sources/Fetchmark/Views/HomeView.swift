@@ -359,13 +359,11 @@ struct ChoicesView: View {
 
             Text(model.t(preset.isAudio ? "home.audioFormat" : "home.quality"))
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
-                ForEach(tiles) { p in
-                    ChoiceTile(title: model.t(p.label), note: p.help.map { model.t($0) }, selected: choices.preset == p.id) {
-                        choices.preset = p.id
-                        if p.isAudio && choices.subtitles == "embed" { choices.subtitles = "off" }
-                    }
-                }
+            VStack(alignment: .leading, spacing: 10) {
+                let wide = tiles.filter { $0.help != nil }
+                let compact = tiles.filter { $0.help == nil }
+                if !wide.isEmpty { tileGrid(wide, columns: min(wide.count, 3)) }
+                if !compact.isEmpty { tileGrid(compact, columns: max(compact.count, 4)) }
             }
 
             DisclosureGroup(isExpanded: $showOptions) {
@@ -374,6 +372,27 @@ struct ChoicesView: View {
                 Label(model.t("home.options"), systemImage: "slider.horizontal.3").font(.headline)
                     .contentShape(Rectangle())
                     .onTapGesture { withAnimation { showOptions.toggle() } }
+            }
+        }
+    }
+
+    /// Tiles in rows of equal height and equal width, so every edge lines up.
+    private func tileGrid(_ items: [Preset], columns: Int) -> some View {
+        let rows = stride(from: 0, to: items.count, by: columns).map { Array(items[$0..<min($0 + columns, items.count)]) }
+        return Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 10) {
+            ForEach(rows.indices, id: \.self) { r in
+                GridRow {
+                    ForEach(rows[r]) { p in
+                        ChoiceTile(title: model.t(p.label), note: p.help.map { model.t($0) }, selected: choices.preset == p.id) {
+                            choices.preset = p.id
+                            if p.isAudio && choices.subtitles == "embed" { choices.subtitles = "off" }
+                        }
+                        .frame(maxHeight: .infinity)
+                    }
+                    ForEach(0..<(columns - rows[r].count), id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                    }
+                }
             }
         }
     }

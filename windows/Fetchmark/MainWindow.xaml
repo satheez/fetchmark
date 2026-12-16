@@ -27,8 +27,9 @@
                 </Border>
 
                 <TextBlock Text="{Binding QualityTitle}" Style="{StaticResource FieldLabel}" />
-                <ListBox ItemsSource="{Binding Tiles}" SelectedValuePath="Id" SelectedValue="{Binding SelectedPreset}"
-                         ItemContainerStyle="{StaticResource TileItem}" Background="Transparent" BorderThickness="0">
+                <ListBox ItemsSource="{Binding WideTiles}" SelectedValuePath="Id" SelectedValue="{Binding SelectedPreset}"
+                         ItemContainerStyle="{StaticResource TileItem}" Background="Transparent" BorderThickness="0" Margin="-4,0,-4,0"
+                         Visibility="{Binding HasWideTiles, Converter={StaticResource Visible}}">
                     <ListBox.Template>
                         <ControlTemplate TargetType="ListBox">
                             <ItemsPresenter />
@@ -36,14 +37,37 @@
                     </ListBox.Template>
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel />
+                            <UniformGrid Columns="{Binding WideColumns}" />
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type local:Tile}">
                             <StackPanel>
-                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Help}" Style="{StaticResource Caption}" Margin="0,2,0,0"
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Help}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                           Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <ListBox ItemsSource="{Binding CompactTiles}" SelectedValuePath="Id" SelectedValue="{Binding SelectedPreset}"
+                         ItemContainerStyle="{StaticResource CompactTileItem}" Background="Transparent" BorderThickness="0" Margin="-4,0,-4,0"
+                         Visibility="{Binding HasCompactTiles, Converter={StaticResource Visible}}">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ItemsPresenter />
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="{Binding CompactColumns}" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:Tile}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Help}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" />
                             </StackPanel>
                         </DataTemplate>
