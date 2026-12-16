@@ -134,7 +134,9 @@ public sealed class ArgumentBuilder(PresetFile presets, ProgressSpec progress)
 
     public List<string> Info(string url, string? deno, bool noPlaylist, string? cookiesBrowser = null, string? proxy = null)
     {
-        var a = new List<string> { "--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist" };
+        var a = new List<string> { "--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist",
+            // Only sites yt-dlp has its own extractor for: any other link fails at once, before going online.
+            "--use-extractors", "default,-generic" };
         if (deno != null) a.AddRange(["--js-runtimes", "deno:" + deno]);
         if (CleanBrowser(cookiesBrowser) is string b) a.AddRange(["--cookies-from-browser", b]);
         if (CleanProxy(proxy) is string p) a.AddRange(["--proxy", p]);

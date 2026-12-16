@@ -190,7 +190,7 @@ function downloadArgs(i) {
   return a;
 }
 function infoArgs(i) {
-  const a = ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist"];
+  const a = ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist", "--use-extractors", "default,-generic"];
   if (i.deno) a.push("--js-runtimes", "deno:" + i.deno);
   const browser = cleanBrowser(i.cookiesBrowser), proxy = cleanProxy(i.proxy);
   if (browser) a.push("--cookies-from-browser", browser);
@@ -218,12 +218,27 @@ function parseInfo(j) {
     if (!url) continue;
     entries.push({ id, title: s(e.title) || id, url, duration: n(e.duration) });
   }
-  let maxHeight = null;
+  let maxHeight = null, audio = null;
+  const tiers = [4320, 2160, 1440, 1080, 720, 480, 360, 240, 144], fpsByTier = new Map();
   for (const f of Array.isArray(j.formats) ? j.formats : []) {
-    if (typeof f.height === "number" && f.vcodec !== "none" && (maxHeight === null || f.height > maxHeight)) maxHeight = f.height;
+    if (f.vcodec === "none") {
+      if (typeof f.acodec === "string" && f.acodec !== "none" && typeof f.abr === "number") audio = Math.max(audio ?? 0, f.abr);
+      continue;
+    }
+    if (typeof f.height !== "number") continue;
+    if (maxHeight === null || f.height > maxHeight) maxHeight = f.height;
+    const named = typeof f.format_note === "string" ? f.format_note.match(/^(\d{3,4})p(\d{2,3})?/) : null;
+    const w = typeof f.width === "number" ? f.width : null;
+    const short = w === null ? f.height : Math.min(w, f.height), long = w === null ? f.height * 16 / 9 : Math.max(w, f.height);
+    const tier = named ? Number(named[1]) : tiers.find((t) => short >= t * 0.95 || long >= t * 16 / 9 * 0.95);
+    if (tier === undefined) continue;
+    const fps = named && named[2] ? Number(named[2]) : typeof f.fps === "number" ? Math.round(f.fps) : 0;
+    fpsByTier.set(tier, Math.max(fpsByTier.get(tier) ?? 0, fps));
   }
+  const qualities = [...fpsByTier.keys()].sort((a, b) => b - a).map((h) => ({ height: h, fps: fpsByTier.get(h) || null }));
   return { isPlaylist, id: s(j.id) || "", title: s(j.title) || s(j.id) || "", channel: s(j.channel) || s(j.uploader),
-    duration: n(j.duration), thumbnail: thumb, url: s(j.webpage_url) || s(j.original_url), subtitleLanguages: langs, maxHeight, entries };
+    duration: n(j.duration), thumbnail: thumb, url: s(j.webpage_url) || s(j.original_url), subtitleLanguages: langs, maxHeight, entries,
+    qualities, audioKbps: audio === null ? null : Math.round(audio) };
 }
 
 for (const c of load("shared/tests/progress-cases.json").cases) check(same(parseLine(c.line), c.expect), `progress line ${JSON.stringify(c.line)} → ${JSON.stringify(parseLine(c.line))}`);
@@ -241,7 +256,12 @@ for (const c of args.sections) check(sectionSpec(c.start, c.end) === c.expect, `
 for (const c of args.subtitleLanguages) check(cleanLanguages(c.input) === c.expect, `languages ${JSON.stringify(c.input)} → ${cleanLanguages(c.input)}`);
 for (const c of args.speedLimits) check(cleanSpeed(c.input) === c.expect, `speed ${JSON.stringify(c.input)} → ${cleanSpeed(c.input)}`);
 for (const c of args.proxies) check(cleanProxy(c.input) === c.expect, `proxy ${JSON.stringify(c.input)} → ${cleanProxy(c.input)}`);
-for (const c of load("shared/tests/info-cases.json").cases) check(same(parseInfo(c.json), c.expect), `info: ${c.name}\n  got ${JSON.stringify(parseInfo(c.json))}`);
+for (const c of load("shared/tests/info-cases.json").cases) {
+  // qualities and audioKbps are checked only where a case lists them.
+  const got = parseInfo(c.json);
+  for (const k of ["qualities", "audioKbps"]) if (!(k in c.expect)) delete got[k];
+  check(same(got, c.expect), `info: ${c.name}\n  got ${JSON.stringify(got)}`);
+}
 
 if (failures) { console.error(`${failures} check(s) failed`); process.exit(1); }
 console.log("✓ shared/ is consistent and every case passes");

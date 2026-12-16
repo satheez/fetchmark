@@ -98,7 +98,7 @@
   "error.botCheck": "நீங்கள் bot இல்லை என உறுதிப்படுத்தத் தளம் கேட்டது. சிறிது நேரம் காத்திருங்கள், அல்லது அமைப்புகளில் உங்கள் உலாவியின் உள்நுழைவைப் பயன்படுத்தி மீண்டும் முயலுங்கள்.",
   "error.unavailable": "இந்த வீடியோ கிடைக்கவில்லை. அது நீக்கப்பட்டிருக்கலாம்.",
   "error.drm": "இந்த வீடியோ பாதுகாக்கப்பட்டது (DRM), அதனால் பதிவிறக்க முடியாது.",
-  "error.unsupported": "இந்த இணைப்பிலிருந்து Fetchmark பதிவிறக்க முடியாது. இது YouTube உட்பட 1,000-க்கும் மேற்பட்ட தளங்களில் வேலை செய்யும், ஆனால் எல்லாத் தளங்களிலும் அல்ல.",
+  "error.unsupported": "இந்தத் தளத்தை Fetchmark ஆதரிக்காது, அதனால் முயற்சிக்காமலே விட்டுவிட்டது. இது YouTube உட்பட 1,000-க்கும் மேற்பட்ட தளங்களில் வேலை செய்யும்.",
   "error.network": "தளத்தை அடைய முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.",
   "error.diskFull": "வட்டில் இடம் இல்லை. சிறிது இடத்தை விடுவித்து மீண்டும் முயலுங்கள்.",
   "error.engineOutdated": "பதிவிறக்க இயந்திரம் பழையதாக இருக்கலாம். புதுப்பித்து மீண்டும் முயலுங்கள்.",
@@ -169,5 +169,14 @@
   "settings.proxy": "ப்ராக்ஸி",
   "settings.proxyHelp": "விருப்பத்துக்குரியது, எ.கா. socks5://127.0.0.1:1080. நேரடியாக இணைக்க வெறுமையாக விடுங்கள்.",
   "settings.supportedSites": "ஆதரிக்கப்படும் தளங்கள்",
-  "settings.cookiesSafari": "Safari-க்கு, System Settings-இல் Privacy & Security பகுதியில் Fetchmark-க்கு Full Disk Access தேவை."
+  "settings.cookiesSafari": "Safari-க்கு, System Settings-இல் Privacy & Security பகுதியில் Fetchmark-க்கு Full Disk Access தேவை.",
+  "home.fps": "{fps} fps",
+  "home.upTo": "{quality} வரை",
+  "home.sourceAudio": "தளத்தில் சிறந்தது {kbps} kbps",
+  "quality.uhd": "Ultra HD",
+  "quality.qhd": "Quad HD",
+  "quality.fhd": "Full HD",
+  "quality.hd": "HD",
+  "quality.sd": "சாதாரணம்",
+  "quality.small": "சிறிய கோப்பு"
 }

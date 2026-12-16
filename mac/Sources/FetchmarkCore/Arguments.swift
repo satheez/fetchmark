@@ -149,7 +149,9 @@ public struct ArgumentBuilder: Sendable {
     }
 
     public func info(url: String, deno: String?, noPlaylist: Bool, cookiesBrowser: String = "", proxy: String = "") -> [String] {
-        var a = ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist"]
+        var a = ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist",
+                 // Only sites yt-dlp has its own extractor for: any other link fails at once, before going online.
+                 "--use-extractors", "default,-generic"]
         if let deno { a += ["--js-runtimes", "deno:" + deno] }
         if let b = cleanBrowser(cookiesBrowser) { a += ["--cookies-from-browser", b] }
         if let p = Self.cleanProxy(proxy) { a += ["--proxy", p] }

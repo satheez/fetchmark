@@ -135,6 +135,13 @@ final class SharedCasesTests: XCTestCase {
             XCTAssertEqual(got.url, optionalString(e["url"]), name)
             XCTAssertEqual(got.subtitleLanguages, e["subtitleLanguages"] as! [String], name)
             XCTAssertEqual(got.maxHeight, (e["maxHeight"] as? NSNumber)?.intValue, name)
+            if let q = e["qualities"] as? [[String: Any]] {
+                XCTAssertEqual(got.qualities, q.map { QualityLevel(height: ($0["height"] as! NSNumber).intValue,
+                                                                   fps: ($0["fps"] as? NSNumber)?.intValue) }, name)
+            }
+            if e.keys.contains("audioKbps") {
+                XCTAssertEqual(got.audioKbps, (e["audioKbps"] as? NSNumber)?.intValue, name)
+            }
             let entries = (e["entries"] as! [[String: Any]]).map {
                 PlaylistEntry(id: $0["id"] as! String, title: $0["title"] as! String, url: $0["url"] as! String,
                               duration: optionalDouble($0["duration"]))

@@ -95,18 +95,24 @@ struct HomeView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 54, height: 54)
-                    .shadow(color: Brand.pink.opacity(0.35), radius: 10, y: 4)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(model.t("home.title"))
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                    Text(model.t("app.tagline")).font(.title3).foregroundStyle(.secondary)
-                }
-            }
+            // Once a video is shown, the title steps aside so its choices fit in the window.
+            if info == nil { heroTitle.transition(.opacity.combined(with: .move(edge: .top))) }
             linkBar
+        }
+        .animation(.snappy(duration: 0.3), value: info == nil)
+    }
+
+    private var heroTitle: some View {
+        HStack(spacing: 14) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 54, height: 54)
+                .shadow(color: Brand.pink.opacity(0.35), radius: 10, y: 4)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.t("home.title"))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                Text(model.t("app.tagline")).font(.title3).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -270,9 +276,10 @@ struct HomeView: View {
     private func videoCard(_ info: VideoInfo) -> some View {
         VStack(spacing: 0) {
             header(title: info.title, channel: info.channel, seed: info.title, thumbnail: info.thumbnail) {
-                Thumbnail(url: info.thumbnail, seed: info.title, width: 240, duration: info.duration)
+                Thumbnail(url: info.thumbnail, seed: info.title, width: 208, duration: info.duration)
             } chips: {
-                if let h = info.maxHeight { chip(h >= 2160 ? "4K" : "\(h)p", "sparkles.tv") }
+                if let top = info.qualities.first { chip(ChoicesView.name(of: top, model), "sparkles.tv") }
+                else if let h = info.bestTier { chip(h >= 2160 ? "4K" : "\(h)p", "sparkles.tv") }
                 if !info.subtitleLanguages.isEmpty { chip("\(info.subtitleLanguages.count)", "captions.bubble") }
             }
             VStack(alignment: .leading, spacing: 18) {
@@ -383,7 +390,7 @@ struct HomeView: View {
                     c.subtitleLanguages = keep.isEmpty ? [available.contains("en") ? "en" : available[0]] : keep
                 }
                 let preset = model.shared.presets.preset(id: c.preset)
-                if !preset.fits(maxHeight: result.maxHeight) { c.preset = "video-best" }
+                if !preset.isAvailable(in: result) { c.preset = "video-best" }
                 choices = c
                 info = result
             } catch {
@@ -403,19 +410,22 @@ struct HomeView: View {
     }
 }
 
-/// Video or audio, the quality, and the options under "More options".
+/// Video or audio, the quality and the file type on the left; subtitles and the other options on the right.
+/// Everything is visible at once, and each list opens in a small panel over the page, so the page never grows.
 struct ChoicesView: View {
     @EnvironmentObject var model: AppModel
     @Binding var choices: DownloadChoices
     let info: VideoInfo?
     let allowSection: Bool
-    @State private var showOptions = false
+
+    private static let leftWidth: CGFloat = 292
 
     private var preset: Preset { model.shared.presets.preset(id: choices.preset) }
 
+    /// Only the qualities this video really has, tallest first.
     private var tiles: [Preset] {
         let list = preset.isAudio ? model.shared.presets.audio : model.shared.presets.video
-        return list.filter { $0.fits(maxHeight: info?.maxHeight) }
+        return list.filter { $0.isAvailable(in: info) }
     }
 
     private var languages: [String] {
@@ -424,73 +434,97 @@ struct ChoicesView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .bottom, spacing: 14) {
-                field("home.kind") {
-                    PillPicker(options: [
-                        PillOption(value: false, title: model.t("home.kindVideo"), icon: "film"),
-                        PillOption(value: true, title: model.t("home.kindAudio"), icon: "music.note"),
-                    ], selection: Binding(get: { preset.isAudio }, set: switchKind))
-                }
-                field(preset.isAudio ? "home.audioFormat" : "home.quality") {
-                    FieldMenu(icon: preset.isAudio ? "waveform" : "sparkles.tv", title: model.t(preset.label), width: 220) {
-                        Picker("", selection: Binding(get: { choices.preset }, set: choose)) {
-                            ForEach(tiles) { p in Text(model.t(p.label)).tag(p.id) }
-                        }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                    }
-                }
-                if !preset.isAudio {
-                    field("home.format") {
-                        FieldMenu(icon: "doc", title: model.t("container.\(choices.container)"), width: 245) {
-                            Picker("", selection: $choices.container) {
-                                ForEach(model.shared.presets.containers, id: \.self) { Text(model.t("container.\($0)")).tag($0) }
-                            }
-                            .pickerStyle(.inline)
-                            .labelsHidden()
-                        }
-                    }
-                }
-                Spacer(minLength: 0)
+        // Side by side when the window is wide enough, one under the other when it isn't.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 22) {
+                basics.frame(width: Self.leftWidth, alignment: .leading)
+                extras
             }
+            VStack(alignment: .leading, spacing: 20) {
+                basics
+                extras
+            }
+        }
+    }
 
-            // Always one line tall, so the page doesn't jump when the quality changes.
-            Label(preset.help.map { model.t($0) } ?? model.t("home.resolutionHelp"), systemImage: "info.circle.fill")
+    // MARK: Left: what to save
+
+    private var basics: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            field("home.kind") {
+                PillPicker(options: [
+                    PillOption(value: false, title: model.t("home.kindVideo"), icon: "film"),
+                    PillOption(value: true, title: model.t("home.kindAudio"), icon: "music.note"),
+                ], selection: Binding(get: { preset.isAudio }, set: switchKind))
+            }
+            field(preset.isAudio ? "home.audioFormat" : "home.quality") {
+                Dropdown(icon: preset.isAudio ? "waveform" : "sparkles.tv", items: qualityItems,
+                         selection: Binding(get: { choices.preset }, set: choose), width: Self.leftWidth,
+                         openOnDemo: model.demoOpenQuality)
+            }
+            if !preset.isAudio {
+                field("home.format") {
+                    Dropdown(icon: "doc", items: model.shared.presets.containers.map {
+                        DropdownItem(value: $0, title: model.t("container.\($0)"))
+                    }, selection: $choices.container, width: Self.leftWidth)
+                }
+            }
+            Label(helpText, systemImage: "info.circle.fill")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-
-            VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    withAnimation(.snappy(duration: 0.25)) { showOptions.toggle() }
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "slider.horizontal.3").foregroundStyle(Brand.pink).frame(width: 18)
-                        Text(model.t("home.options")).font(.system(size: 13, weight: .semibold))
-                        Spacer()
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(showOptions ? 180 : 0))
-                    }
-                    .padding(.horizontal, 14)
-                    .frame(height: 42)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                if showOptions {
-                    Divider()
-                    options
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-            }
-            .onAppear { if model.demoShowOptions { showOptions = true } }
-            .onChange(of: model.demoShowOptions) { _, on in showOptions = on }
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.035)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var qualityItems: [DropdownItem<String>] {
+        tiles.map { p in
+            DropdownItem(value: p.id, title: model.t(p.label), note: note(for: p), icon: icon(for: p))
+        }
+    }
+
+    private func icon(for p: Preset) -> String {
+        if p.isAudio { return "waveform" }
+        switch p.id {
+        case "video-best": return "sparkles"
+        case "video-compat": return "checkmark.seal"
+        default: return "play.rectangle"
+        }
+    }
+
+    private func note(for p: Preset) -> String? {
+        if let h = p.height {
+            var parts = [model.t(Self.sizeName(h))]
+            if let fps = info?.qualities.first(where: { $0.height == h })?.fps { parts.append(model.t("home.fps", ["fps": "\(fps)"])) }
+            return parts.joined(separator: " · ")
+        }
+        if p.id == "video-best", let top = info?.qualities.first {
+            return model.t("home.upTo", ["quality": Self.name(of: top, model)])
+        }
+        return p.help.map { model.t($0) }
+    }
+
+    private static func sizeName(_ h: Int) -> String {
+        switch h {
+        case 2160...: return "quality.uhd"
+        case 1440...: return "quality.qhd"
+        case 1080...: return "quality.fhd"
+        case 720...: return "quality.hd"
+        case 480...: return "quality.sd"
+        default: return "quality.small"
+        }
+    }
+
+    /// "4K · 60 fps", "1080p", and so on.
+    static func name(of q: QualityLevel, _ model: AppModel) -> String {
+        let size = q.height >= 4320 ? "8K" : q.height >= 2160 ? "4K" : "\(q.height)p"
+        guard let fps = q.fps else { return size }
+        return size + " · " + model.t("home.fps", ["fps": "\(fps)"])
+    }
+
+    private var helpText: String {
+        var text = preset.help.map { model.t($0) } ?? model.t("home.resolutionHelp")
+        if preset.isAudio, let kbps = info?.audioKbps { text += " · " + model.t("home.sourceAudio", ["kbps": "\(kbps)"]) }
+        return text
     }
 
     private func field<Content: View>(_ key: String, @ViewBuilder _ content: () -> Content) -> some View {
@@ -505,32 +539,35 @@ struct ChoicesView: View {
         if model.shared.presets.preset(id: id).isAudio && choices.subtitles == "embed" { choices.subtitles = "off" }
     }
 
-    private var options: some View {
-        VStack(spacing: 0) {
-            OptionRow(icon: "captions.bubble", title: model.t("home.subtitles"),
-                      note: subtitlesUnavailable ? model.t("home.noSubtitles") : nil) {
-                if !subtitlesUnavailable { subtitles }
-            }
-            if allowSection {
-                Divider().padding(.leading, 52)
-                OptionRow(icon: "scissors", title: model.t("home.section"), note: sectionNote, noteIsError: sectionIsInvalid) {
-                    section
+    // MARK: Right: extras
+
+    private var extras: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            FieldTitle(text: model.t("home.options"))
+            VStack(spacing: 0) {
+                OptionRow(icon: "captions.bubble", title: model.t("home.subtitles"),
+                          note: subtitlesUnavailable ? model.t("home.noSubtitles") : nil) {
+                    if !subtitlesUnavailable { subtitles }
                 }
-            }
-            Divider().padding(.leading, 52)
-            OptionRow(icon: "forward.end", title: model.t("home.sponsorBlock")) {
-                FieldMenu(icon: "forward.end.fill", title: model.t("sponsor.\(choices.sponsorBlock)"), width: 210) {
-                    Picker("", selection: $choices.sponsorBlock) {
-                        ForEach(model.shared.presets.options.sponsorBlock, id: \.self) { Text(model.t("sponsor.\($0)")).tag($0) }
+                if allowSection {
+                    Divider().padding(.leading, 52)
+                    OptionRow(icon: "scissors", title: model.t("home.section"), note: sectionNote, noteIsError: sectionIsInvalid) {
+                        section
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
+                }
+                Divider().padding(.leading, 52)
+                OptionRow(icon: "forward.end", title: model.t("home.sponsorBlock")) {
+                    Dropdown(icon: "forward.end.fill", items: model.shared.presets.options.sponsorBlock.map {
+                        DropdownItem(value: $0, title: model.t("sponsor.\($0)"))
+                    }, selection: $choices.sponsorBlock, width: 200)
+                }
+                Divider().padding(.leading, 52)
+                OptionRow(icon: "photo.on.rectangle", title: model.t("home.embedExtras")) {
+                    Toggle("", isOn: $choices.embedExtras).labelsHidden().toggleStyle(.switch).tint(Brand.pink)
                 }
             }
-            Divider().padding(.leading, 52)
-            OptionRow(icon: "photo.on.rectangle", title: model.t("home.embedExtras")) {
-                Toggle("", isOn: $choices.embedExtras).labelsHidden().toggleStyle(.switch).tint(Brand.pink)
-            }
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.035)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
         }
     }
 
@@ -545,40 +582,37 @@ struct ChoicesView: View {
 
     private var sectionNote: String { model.t(sectionIsInvalid ? "home.sectionInvalid" : "home.sectionHelp") }
 
-    private var subtitleModeKey: String {
-        switch choices.subtitles {
-        case "embed": return "settings.subtitlesEmbed"
-        case "srt": return "settings.subtitlesSrt"
-        default: return "settings.subtitlesOff"
-        }
+    private var subtitleModes: [DropdownItem<String>] {
+        var list = [DropdownItem(value: "off", title: model.t("settings.subtitlesOff"))]
+        if !preset.isAudio { list.append(DropdownItem(value: "embed", title: model.t("settings.subtitlesEmbed"))) }
+        list.append(DropdownItem(value: "srt", title: model.t("settings.subtitlesSrt")))
+        return list
     }
 
     private var subtitles: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            FieldMenu(icon: "captions.bubble.fill", title: model.t(subtitleModeKey), width: 210) {
-                Picker("", selection: $choices.subtitles) {
-                    Text(model.t("settings.subtitlesOff")).tag("off")
-                    if !preset.isAudio { Text(model.t("settings.subtitlesEmbed")).tag("embed") }
-                    Text(model.t("settings.subtitlesSrt")).tag("srt")
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
+            Dropdown(icon: "captions.bubble.fill", items: subtitleModes, selection: $choices.subtitles, width: 200)
             if choices.subtitles != "off" {
-                FieldMenu(icon: "globe", title: choices.subtitleLanguages.map(LanguageNames.short).joined(separator: ", "), width: 210) {
-                    ForEach(languages, id: \.self) { code in
-                        Toggle(LanguageNames.name(code), isOn: Binding(
-                            get: { choices.subtitleLanguages.contains(code) },
-                            set: { on in
-                                if on { if !choices.subtitleLanguages.contains(code) { choices.subtitleLanguages.append(code) } }
-                                else if choices.subtitleLanguages.count > 1 { choices.subtitleLanguages.removeAll { $0 == code } }
-                            }))
-                    }
-                }
+                Dropdown(icon: "globe",
+                         title: choices.subtitleLanguages.map(LanguageNames.short).joined(separator: ", "),
+                         items: languages.map { DropdownItem(value: $0, title: LanguageNames.name($0)) },
+                         isSelected: { choices.subtitleLanguages.contains($0) },
+                         pick: toggleLanguage,
+                         width: 200,
+                         closeOnPick: false)
                 Toggle(model.t("home.autoSubtitles"), isOn: $choices.autoSubtitles)
                     .toggleStyle(.checkbox)
                     .font(.callout)
             }
+        }
+    }
+
+    /// Adds or removes a language, keeping at least one.
+    private func toggleLanguage(_ code: String) {
+        if choices.subtitleLanguages.contains(code) {
+            if choices.subtitleLanguages.count > 1 { choices.subtitleLanguages.removeAll { $0 == code } }
+        } else {
+            choices.subtitleLanguages.append(code)
         }
     }
 
@@ -609,7 +643,7 @@ struct ChoicesView: View {
             if choices.subtitles == "embed" { choices.subtitles = "off" }
         } else {
             let def = model.shared.presets.preset(id: model.defaultPreset)
-            choices.preset = (!def.isAudio && def.fits(maxHeight: info?.maxHeight)) ? def.id : "video-best"
+            choices.preset = (!def.isAudio && def.isAvailable(in: info)) ? def.id : "video-best"
         }
     }
 }
@@ -636,6 +670,8 @@ struct OptionRow<Control: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // Long notes wrap instead of pushing the control off the card.
+            .frame(idealWidth: 160, maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 12)
             control()
         }

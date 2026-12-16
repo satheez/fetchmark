@@ -98,7 +98,7 @@
   "error.botCheck": "The site asked to confirm you're not a bot. Wait a while, or use your browser's sign-in from Settings, then try again.",
   "error.unavailable": "This video is unavailable. It may have been removed.",
   "error.drm": "This video is protected (DRM), so it can't be downloaded.",
-  "error.unsupported": "Fetchmark can't download from this link. It works with YouTube and over 1,000 other sites, but not every one.",
+  "error.unsupported": "Fetchmark doesn't support this site, so it skipped the link without trying. It works with YouTube and over 1,000 other sites.",
   "error.network": "Couldn't reach the site. Check your internet connection and try again.",
   "error.diskFull": "Your disk is full. Free some space and try again.",
   "error.engineOutdated": "The download engine may be out of date. Update it and try again.",
@@ -169,5 +169,14 @@
   "settings.proxy": "Proxy",
   "settings.proxyHelp": "Optional, for example socks5://127.0.0.1:1080. Leave it empty to connect directly.",
   "settings.supportedSites": "Supported sites",
-  "settings.cookiesSafari": "Safari needs Full Disk Access for Fetchmark, in System Settings under Privacy & Security."
+  "settings.cookiesSafari": "Safari needs Full Disk Access for Fetchmark, in System Settings under Privacy & Security.",
+  "home.fps": "{fps} fps",
+  "home.upTo": "Up to {quality}",
+  "home.sourceAudio": "best on the site {kbps} kbps",
+  "quality.uhd": "Ultra HD",
+  "quality.qhd": "Quad HD",
+  "quality.fhd": "Full HD",
+  "quality.hd": "HD",
+  "quality.sd": "Standard",
+  "quality.small": "Small file"
 }

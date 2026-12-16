@@ -1,5 +1,5 @@
 {
-  "note": "Short versions of what `yt-dlp --dump-single-json --flat-playlist` prints, and what each app must take from them. maxHeight is the tallest video format (storyboards and audio-only formats have vcodec 'none'), or null when yt-dlp lists no formats.",
+  "note": "Short versions of what `yt-dlp --dump-single-json --flat-playlist` prints, and what each app must take from them. maxHeight is the tallest video format (storyboards and audio-only formats have vcodec 'none'), or null when yt-dlp lists no formats. qualities lists what the site offers by the usual names (1080p and so on), tallest first, with the best frame rate of each: YouTube's own format_note wins, otherwise the short or long side picks the name, so a 1920x800 film and a 1080x1920 short are both 1080p. audioKbps is the best audio-only bitrate. Apps that don't show these may skip them.",
   "cases": [
     {
       "name": "single video",
@@ -74,7 +74,103 @@
           "ta"
         ],
         "maxHeight": 1080,
-        "entries": []
+        "entries": [],
+        "qualities": [
+          {
+            "height": 1080,
+            "fps": null
+          },
+          {
+            "height": 360,
+            "fps": null
+          },
+          {
+            "height": 144,
+            "fps": null
+          }
+        ],
+        "audioKbps": null
+      }
+    },
+    {
+      "name": "qualities with frame rates, a short and a wide film",
+      "json": {
+        "id": "q1",
+        "title": "Sizes",
+        "webpage_url": "https://www.youtube.com/watch?v=q1",
+        "formats": [
+          {
+            "format_id": "251",
+            "vcodec": "none",
+            "acodec": "opus",
+            "abr": 129.6
+          },
+          {
+            "format_id": "140",
+            "vcodec": "none",
+            "acodec": "mp4a.40.2",
+            "abr": 128
+          },
+          {
+            "format_id": "299",
+            "vcodec": "avc1.64002a",
+            "width": 1920,
+            "height": 1080,
+            "fps": 60,
+            "format_note": "1080p60"
+          },
+          {
+            "format_id": "137",
+            "vcodec": "avc1.640028",
+            "width": 1920,
+            "height": 1080,
+            "fps": 30,
+            "format_note": "1080p"
+          },
+          {
+            "format_id": "s1",
+            "vcodec": "vp9",
+            "width": 720,
+            "height": 1280,
+            "fps": 30
+          },
+          {
+            "format_id": "w1",
+            "vcodec": "vp9",
+            "width": 1920,
+            "height": 800,
+            "fps": 24
+          },
+          {
+            "format_id": "sb0",
+            "vcodec": "none",
+            "acodec": "none",
+            "height": 90
+          }
+        ]
+      },
+      "expect": {
+        "isPlaylist": false,
+        "id": "q1",
+        "title": "Sizes",
+        "channel": null,
+        "duration": null,
+        "thumbnail": null,
+        "url": "https://www.youtube.com/watch?v=q1",
+        "subtitleLanguages": [],
+        "maxHeight": 1280,
+        "entries": [],
+        "qualities": [
+          {
+            "height": 1080,
+            "fps": 60
+          },
+          {
+            "height": 720,
+            "fps": 30
+          }
+        ],
+        "audioKbps": 130
       }
     },
     {

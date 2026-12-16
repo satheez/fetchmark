@@ -30,7 +30,7 @@ enum ScreenshotTour {
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else {
             note("No window", folder); NSApp.terminate(nil); return
         }
-        window.setContentSize(NSSize(width: 1080, height: 760))
+        window.setContentSize(NSSize(width: 1180, height: 820))
         window.center()
         NSApp.activate(ignoringOtherApps: true)
 
@@ -60,24 +60,31 @@ enum ScreenshotTour {
         model.theme = "dark"
         model.page = .download
         model.demoInfo = withPicture
-        model.demoShowOptions = true
         try? await Task.sleep(for: .seconds(3))
         await capture(window, as: "mac-download-options.png", in: folder)
-        model.demoShowOptions = false
+        // The quality list open: a panel floats over the page, so it is captured from the screen.
+        model.demoOpenQuality = true
+        await capture(window, as: "mac-quality-list.png", in: folder, withPopovers: true)
+        model.demoOpenQuality = false
         model.theme = "system"
         note("Done", folder)
         NSApp.terminate(nil)
     }
 
+    /// Like Big Buck Bunny on YouTube: no 1440p, so the list skips it.
+    static let demoQualities = [QualityLevel(height: 2160, fps: 60), QualityLevel(height: 1080, fps: 60),
+                                QualityLevel(height: 720, fps: 60), QualityLevel(height: 480, fps: 30),
+                                QualityLevel(height: 360, fps: 30)]
+
     static let demoVideo = VideoInfo(
         isPlaylist: false, id: "aqz-KE-bpKQ", title: "Big Buck Bunny (open movie, CC BY 3.0)", channel: "Blender Foundation",
         duration: 635, thumbnail: nil, url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
-        subtitleLanguages: ["de", "en", "fr", "ta"], maxHeight: 2160, entries: [])
+        subtitleLanguages: ["de", "en", "fr", "ta"], maxHeight: 2160, entries: [], qualities: demoQualities, audioKbps: 160)
 
     static let withPicture = VideoInfo(
         isPlaylist: false, id: "aqz-KE-bpKQ", title: "Big Buck Bunny (open movie, CC BY 3.0)", channel: "Blender Foundation",
         duration: 635, thumbnail: "https://i.ytimg.com/vi/aqz-KE-bpKQ/maxresdefault.jpg", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
-        subtitleLanguages: ["de", "en", "fr", "ta"], maxHeight: 2160, entries: [])
+        subtitleLanguages: ["de", "en", "fr", "ta"], maxHeight: 2160, entries: [], qualities: demoQualities, audioKbps: 160)
 
     private static func addSamples(_ model: AppModel) {
         let samples: [(String, String, DownloadItem.State, Double?, String)] = [
@@ -103,13 +110,20 @@ enum ScreenshotTour {
         }
     }
 
-    private static func capture(_ window: NSWindow, as name: String, in folder: URL) async {
+    private static func capture(_ window: NSWindow, as name: String, in folder: URL, withPopovers: Bool = false) async {
         window.displayIfNeeded()
         try? await Task.sleep(for: .milliseconds(1500))
         let file = folder.appendingPathComponent(name)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-x", "-o", "-l\(window.windowNumber)", file.path]
+        if withPopovers, let screen = NSScreen.screens.first {
+            // screencapture counts from the top of the screen; AppKit from the bottom.
+            let f = window.frame
+            let top = screen.frame.maxY - f.maxY
+            process.arguments = ["-x", "-R\(Int(f.minX)),\(Int(top)),\(Int(f.width)),\(Int(f.height))", file.path]
+        } else {
+            process.arguments = ["-x", "-o", "-l\(window.windowNumber)", file.path]
+        }
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             process.terminationHandler = { _ in done.resume() }
             do { try process.run() } catch { process.terminationHandler = nil; done.resume() }

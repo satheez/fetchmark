@@ -27,6 +27,7 @@ struct FetchmarkApp: App {
                 .environmentObject(model.queue)
                 .frame(minWidth: 780, minHeight: 540)
         }
+        .defaultSize(width: 1180, height: 820)
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
