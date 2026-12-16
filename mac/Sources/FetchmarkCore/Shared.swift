@@ -5,22 +5,48 @@ public struct Preset: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public let kind: String      // "video" or "audio"
     public let label: String     // key in the strings files
+    public let help: String?     // key in the strings files, a short note under the label
+    public let height: Int?      // for fixed video qualities
     public let format: String
     public let args: [String]
+    public let thumbnail: Bool?  // false when the file type can't hold a cover picture
 
     public var isAudio: Bool { kind == "audio" }
+    public var canEmbedThumbnail: Bool { thumbnail ?? true }
+    /// Hides 4K for a 1080p video, and so on. Unknown heights show everything.
+    public func fits(maxHeight: Int?) -> Bool {
+        guard let height, let maxHeight else { return true }
+        return height <= maxHeight
+    }
     /// How many files yt-dlp downloads for this preset: video and audio separately for video, one for audio.
     public var expectedParts: Int { isAudio ? 1 : 2 }
 }
 
 public struct PresetFile: Codable, Sendable {
+    public struct Options: Codable, Sendable {
+        public let subtitles: [String]
+        public let sponsorBlock: [String]
+        public let cookieBrowsers: [String]
+        public let speedLimits: [String]
+    }
     public let version: Int
     public let `default`: String
+    public let containers: [String]
     public let presets: [Preset]
+    public let options: Options
+
+    public var video: [Preset] { presets.filter { !$0.isAudio } }
+    public var audio: [Preset] { presets.filter(\.isAudio) }
 
     public func preset(id: String) -> Preset {
         presets.first { $0.id == id } ?? presets.first { $0.id == self.default } ?? presets[0]
     }
+}
+
+/// shared/sites.json
+public struct SitesSpec: Codable, Sendable {
+    public let listUrl: String
+    public let popular: [String]
 }
 
 /// shared/progress.json
@@ -68,6 +94,7 @@ public struct SharedFiles: Sendable {
     public let progress: ProgressSpec
     public let errors: ErrorRules
     public let engine: EngineSpec
+    public let sites: SitesSpec
     public let strings: [String: [String: String]]
 
     public static func load(from dir: URL) throws -> SharedFiles {
@@ -84,6 +111,7 @@ public struct SharedFiles: Sendable {
             progress: try read("progress.json", as: ProgressSpec.self),
             errors: try read("errors.json", as: ErrorRules.self),
             engine: try read("engine.json", as: EngineSpec.self),
+            sites: try read("sites.json", as: SitesSpec.self),
             strings: strings
         )
     }

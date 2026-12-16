@@ -29,6 +29,12 @@ final class DownloadItem: ObservableObject, Identifiable {
         self.preset = preset
     }
 
+    /// A part of a video comes down as one file; a whole video as video and audio.
+    var expectedParts: Int {
+        if case .range = ArgumentBuilder.section(start: request.sectionStart, end: request.sectionEnd) { return 1 }
+        return preset.expectedParts
+    }
+
     var isFinished: Bool { [.done, .failed, .cancelled].contains(state) }
     var isActive: Bool { [.starting, .downloading, .processing].contains(state) }
 }
@@ -117,10 +123,10 @@ final class DownloadQueue: ObservableObject {
         case .progress(let p):
             if p.status == "finished" {
                 item.finishedParts += 1
-                item.fraction = ProgressParser.overall(finishedParts: item.finishedParts, current: nil, expectedParts: item.preset.expectedParts)
+                item.fraction = ProgressParser.overall(finishedParts: item.finishedParts, current: nil, expectedParts: item.expectedParts)
             } else {
                 item.state = .downloading
-                item.fraction = ProgressParser.overall(finishedParts: item.finishedParts, current: p.fraction, expectedParts: item.preset.expectedParts)
+                item.fraction = ProgressParser.overall(finishedParts: item.finishedParts, current: p.fraction, expectedParts: item.expectedParts)
                 var bits: [String] = []
                 let speed = Formatting.speed(p.speed)
                 if !speed.isEmpty { bits.append(speed) }

@@ -30,12 +30,16 @@ enum ScreenshotTour {
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else {
             note("No window", folder); NSApp.terminate(nil); return
         }
-        window.setContentSize(NSSize(width: 1000, height: 660))
+        window.setContentSize(NSSize(width: 1080, height: 760))
         window.center()
         NSApp.activate(ignoringOtherApps: true)
 
+        model.page = .download
+        await capture(window, as: "mac-home.png", in: folder)
+        model.demoInfo = demoVideo
         let pages: [(Page, String, String, String)] = [
             (.download, "en", "light", "mac-download.png"),
+            (.download, "en", "dark", "mac-download-dark.png"),
             (.downloads, "en", "light", "mac-downloads.png"),
             (.history, "en", "light", "mac-history.png"),
             (.settings, "en", "light", "mac-settings.png"),
@@ -52,6 +56,11 @@ enum ScreenshotTour {
         note("Done", folder)
         NSApp.terminate(nil)
     }
+
+    static let demoVideo = VideoInfo(
+        isPlaylist: false, id: "aqz-KE-bpKQ", title: "Big Buck Bunny (open movie, CC BY 3.0)", channel: "Blender Foundation",
+        duration: 635, thumbnail: nil, url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+        subtitleLanguages: ["de", "en", "fr", "ta"], maxHeight: 2160, entries: [])
 
     private static func addSamples(_ model: AppModel) {
         let samples: [(String, String, DownloadItem.State, Double?, String)] = [

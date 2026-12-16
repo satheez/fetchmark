@@ -77,17 +77,47 @@ final class SharedCasesTests: XCTestCase {
         let all = try cases("argument-cases.json")
         for case let c as [String: Any] in all["download"] as! [Any] {
             let i = c["input"] as! [String: Any]
-            let request = DownloadRequest(url: i["url"] as! String, presetID: i["preset"] as! String,
-                                          folder: i["folder"] as! String, template: i["template"] as! String,
-                                          subtitles: i["subtitles"] as! String, subtitleLanguage: i["subtitleLanguage"] as! String,
-                                          noPlaylist: i["noPlaylist"] as! Bool)
+            var request = DownloadRequest(url: i["url"] as! String, presetID: i["preset"] as! String,
+                                          folder: i["folder"] as! String, template: i["template"] as! String)
+            request.container = i["container"] as! String
+            request.subtitles = i["subtitles"] as! String
+            request.subtitleLanguages = i["subtitleLanguages"] as! String
+            request.autoSubtitles = i["autoSubtitles"] as! Bool
+            request.sectionStart = i["sectionStart"] as! String
+            request.sectionEnd = i["sectionEnd"] as! String
+            request.sponsorBlock = i["sponsorBlock"] as! String
+            request.embedExtras = i["embedExtras"] as! Bool
+            request.cookiesBrowser = i["cookiesBrowser"] as! String
+            request.speedLimit = i["speedLimit"] as! String
+            request.proxy = i["proxy"] as! String
+            request.noPlaylist = i["noPlaylist"] as! Bool
             XCTAssertEqual(builder.download(request, ffmpeg: i["ffmpeg"] as! String, deno: optionalString(i["deno"])),
                            c["expect"] as! [String], c["name"] as! String)
         }
         for case let c as [String: Any] in all["info"] as! [Any] {
             let i = c["input"] as! [String: Any]
-            XCTAssertEqual(builder.info(url: i["url"] as! String, deno: optionalString(i["deno"]), noPlaylist: i["noPlaylist"] as! Bool),
+            XCTAssertEqual(builder.info(url: i["url"] as! String, deno: optionalString(i["deno"]), noPlaylist: i["noPlaylist"] as! Bool,
+                                        cookiesBrowser: i["cookiesBrowser"] as! String, proxy: i["proxy"] as! String),
                            c["expect"] as! [String], c["name"] as! String)
+        }
+        for case let c as [String: Any] in all["sections"] as! [Any] {
+            let got = ArgumentBuilder.section(start: c["start"] as! String, end: c["end"] as! String)
+            let want: Section
+            switch c["expect"] {
+            case let s as String where s == "invalid": want = .invalid
+            case let s as String: want = .range(s)
+            default: want = .whole
+            }
+            XCTAssertEqual(got, want, "\(c["start"]!)–\(c["end"]!)")
+        }
+        for case let c as [String: Any] in all["subtitleLanguages"] as! [Any] {
+            XCTAssertEqual(ArgumentBuilder.cleanLanguages(c["input"] as! String), c["expect"] as! String)
+        }
+        for case let c as [String: Any] in all["speedLimits"] as! [Any] {
+            XCTAssertEqual(ArgumentBuilder.cleanSpeed(c["input"] as! String), optionalString(c["expect"]), c["input"] as! String)
+        }
+        for case let c as [String: Any] in all["proxies"] as! [Any] {
+            XCTAssertEqual(ArgumentBuilder.cleanProxy(c["input"] as! String), optionalString(c["expect"]), c["input"] as! String)
         }
     }
 
@@ -104,6 +134,7 @@ final class SharedCasesTests: XCTestCase {
             XCTAssertEqual(got.thumbnail, optionalString(e["thumbnail"]), name)
             XCTAssertEqual(got.url, optionalString(e["url"]), name)
             XCTAssertEqual(got.subtitleLanguages, e["subtitleLanguages"] as! [String], name)
+            XCTAssertEqual(got.maxHeight, (e["maxHeight"] as? NSNumber)?.intValue, name)
             let entries = (e["entries"] as! [[String: Any]]).map {
                 PlaylistEntry(id: $0["id"] as! String, title: $0["title"] as! String, url: $0["url"] as! String,
                               duration: optionalDouble($0["duration"]))
@@ -115,7 +146,10 @@ final class SharedCasesTests: XCTestCase {
     func testStringsMatch() throws {
         let en = try XCTUnwrap(files.strings["en"]), ta = try XCTUnwrap(files.strings["ta"])
         XCTAssertEqual(Set(en.keys), Set(ta.keys))
-        for p in files.presets.presets { XCTAssertNotNil(en[p.label], p.label) }
+        for p in files.presets.presets {
+            XCTAssertNotNil(en[p.label], p.label)
+            if let help = p.help { XCTAssertNotNil(en[help], help) }
+        }
         let s = Strings(table: files.strings, language: "ta")
         XCTAssertEqual(Strings(table: files.strings, language: "en").t("playlist.download", ["count": "3"]), "Download 3")
         XCTAssertNotEqual(s.t("nav.download"), "nav.download")

@@ -11,9 +11,15 @@ struct DownloadsView: View {
                 ContentUnavailableView(model.t("downloads.title"), systemImage: "arrow.down.circle",
                                        description: Text(model.t("downloads.empty")))
             } else {
-                List(queue.items) { item in
-                    DownloadRow(item: item)
-                        .padding(.vertical, 4)
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        ForEach(queue.items) { item in
+                            DownloadRow(item: item).card(padding: 14)
+                        }
+                    }
+                    .padding(20)
+                    .frame(maxWidth: 900)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -33,17 +39,20 @@ struct DownloadRow: View {
     @ObservedObject var item: DownloadItem
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Thumbnail(url: item.thumbnail, width: 96)
-            VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .center, spacing: 14) {
+            Thumbnail(url: item.thumbnail, seed: item.title, width: 128)
+            VStack(alignment: .leading, spacing: 6) {
                 Text(item.title).font(.headline).lineLimit(1)
-                Text(model.t(item.preset.label)).font(.caption).foregroundStyle(.secondary)
+                Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if item.isActive || item.state == .queued {
-                    if let f = item.fraction, item.state != .processing { ProgressView(value: f) } else { ProgressView().progressViewStyle(.linear) }
+                    Group {
+                        if let f = item.fraction, item.state != .processing { ProgressView(value: f) } else { ProgressView().progressViewStyle(.linear) }
+                    }
+                    .tint(Brand.pink)
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     stateLabel
-                    if !item.detail.isEmpty { Text("· " + item.detail).foregroundStyle(.secondary).monospacedDigit() }
+                    if !item.detail.isEmpty { Text(item.detail).foregroundStyle(.secondary).monospacedDigit() }
                 }
                 .font(.caption)
                 if let error = item.error {
@@ -55,16 +64,29 @@ struct DownloadRow: View {
         }
     }
 
+    /// "Video · 1080p · MKV · Subtitles · 1:30–2:00".
+    private var summary: String {
+        let r = item.request
+        var bits = [model.presetLabel(item.preset.id)]
+        if !item.preset.isAudio && r.container != "mp4" { bits.append(r.container.uppercased()) }
+        if r.subtitles != "off" { bits.append(model.t("home.subtitles") + " " + r.subtitleLanguages) }
+        if case .range = ArgumentBuilder.section(start: r.sectionStart, end: r.sectionEnd) {
+            bits.append((r.sectionStart.isEmpty ? "0:00" : r.sectionStart) + "–" + (r.sectionEnd.isEmpty ? "…" : r.sectionEnd))
+        }
+        return bits.joined(separator: " · ")
+    }
+
     @ViewBuilder private var stateLabel: some View {
         switch item.state {
-        case .queued: Label(model.t("downloads.queued"), systemImage: "hourglass")
-        case .starting: Label(model.t("downloads.starting"), systemImage: "hourglass")
+        case .queued: Pill(text: model.t("downloads.queued"), systemImage: "hourglass")
+        case .starting: Pill(text: model.t("downloads.starting"), systemImage: "hourglass", tint: Brand.violet)
         case .downloading:
-            Label(model.t("downloads.downloading") + (item.fraction.map { " \(Int($0 * 100))%" } ?? ""), systemImage: "arrow.down")
-        case .processing: Label(model.t("downloads.processing"), systemImage: "gearshape.2")
-        case .done: Label(model.t("downloads.done"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        case .failed: Label(model.t("downloads.failed"), systemImage: "xmark.octagon.fill").foregroundStyle(.red)
-        case .cancelled: Label(model.t("downloads.cancelled"), systemImage: "xmark.circle").foregroundStyle(.secondary)
+            Pill(text: model.t("downloads.downloading") + (item.fraction.map { " \(Int($0 * 100))%" } ?? ""),
+                 systemImage: "arrow.down", tint: Brand.pink)
+        case .processing: Pill(text: model.t("downloads.processing"), systemImage: "gearshape.2", tint: Brand.violet)
+        case .done: Pill(text: model.t("downloads.done"), systemImage: "checkmark.circle.fill", tint: .green)
+        case .failed: Pill(text: model.t("downloads.failed"), systemImage: "xmark.octagon.fill", tint: .red)
+        case .cancelled: Pill(text: model.t("downloads.cancelled"), systemImage: "xmark.circle")
         }
     }
 
@@ -72,6 +94,8 @@ struct DownloadRow: View {
         HStack(spacing: 6) {
             if item.state == .done, let path = item.filePath {
                 Button(model.t("downloads.open")) { model.open(path) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Brand.pink)
                 Button(model.t("downloads.showInFinder"), systemImage: "folder") { model.reveal(path) }
                     .labelStyle(.iconOnly)
                     .help(model.t("downloads.showInFinder"))

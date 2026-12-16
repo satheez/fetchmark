@@ -14,7 +14,14 @@ struct HistoryView: View {
                 ContentUnavailableView(model.t("history.title"), systemImage: "clock.arrow.circlepath",
                                        description: Text(model.t("history.empty")))
             } else {
-                List(entries) { entry in HistoryRow(entry: entry) }
+                ScrollView {
+                    LazyVStack(spacing: 10) {
+                        ForEach(entries) { entry in HistoryRow(entry: entry).card(padding: 12) }
+                    }
+                    .padding(20)
+                    .frame(maxWidth: 900)
+                    .frame(maxWidth: .infinity)
+                }
             }
         }
         .searchable(text: $search, prompt: model.t("history.search"))
@@ -48,10 +55,16 @@ struct HistoryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: entry.status == "done" ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                .foregroundStyle(entry.status == "done" ? .green : .red)
+            ZStack(alignment: .bottomTrailing) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Brand.placeholder(for: entry.title))
+                    .frame(width: 64, height: 40)
+                    .overlay(Image(systemName: entry.format.hasPrefix("audio") ? "music.note" : "play.fill").foregroundStyle(.white))
+                Image(systemName: entry.status == "done" ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                    .foregroundStyle(.white, entry.status == "done" ? Color.green : Color.red)
+                    .offset(x: 5, y: 5)
+            }
             VStack(alignment: .leading, spacing: 3) {
-                Text(entry.title).lineLimit(1)
+                Text(entry.title).font(.headline).lineLimit(1)
                 HStack(spacing: 6) {
                     Text(entry.date, style: .date)
                     Text("·")

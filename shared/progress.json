@@ -5,6 +5,6 @@
   "donePrefix": "FMDONE|",
   "progressTemplate": "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
   "donePrint": "after_move:FMDONE|%(filepath)s",
-  "postprocessors": ["Merger", "ExtractAudio", "EmbedSubtitle", "SubtitlesConvertor", "FixupM3u8", "FixupM4a", "FixupStretched", "FixupDuplicateMoov", "FixupTimestamp", "VideoConvertor", "VideoRemuxer", "ModifyChapters", "Metadata", "EmbedThumbnail", "MoveFiles"],
+  "postprocessors": ["Merger", "ExtractAudio", "EmbedSubtitle", "SubtitlesConvertor", "FixupM3u8", "FixupM4a", "FixupStretched", "FixupDuplicateMoov", "FixupTimestamp", "VideoConvertor", "VideoRemuxer", "SponsorBlock", "ThumbnailsConvertor", "ModifyChapters", "Metadata", "EmbedThumbnail", "MoveFiles"],
   "defaultTemplate": "%(title)s.%(ext)s"
 }

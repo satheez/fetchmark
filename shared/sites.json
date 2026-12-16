@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "note": "Shown on the Download page. yt-dlp supports over 1,000 sites; this is a short list of popular ones that worked when written. The full list changes often, so the apps link to it.",
+  "listUrl": "https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md",
+  "popular": ["YouTube", "Vimeo", "TikTok", "Instagram", "X (Twitter)", "Facebook", "Reddit", "Twitch", "SoundCloud", "Bandcamp", "Dailymotion", "Bilibili", "Rumble", "Bluesky", "Internet Archive", "TED"]
+}

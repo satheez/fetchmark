@@ -18,7 +18,23 @@ public struct VideoInfo: Sendable, Equatable {
     public let thumbnail: String?
     public let url: String?
     public let subtitleLanguages: [String]
+    /// The tallest video format, or nil when yt-dlp listed none (playlists, some sites).
+    public let maxHeight: Int?
     public let entries: [PlaylistEntry]
+
+    public init(isPlaylist: Bool, id: String, title: String, channel: String?, duration: Double?, thumbnail: String?,
+                url: String?, subtitleLanguages: [String], maxHeight: Int?, entries: [PlaylistEntry]) {
+        self.isPlaylist = isPlaylist
+        self.id = id
+        self.title = title
+        self.channel = channel
+        self.duration = duration
+        self.thumbnail = thumbnail
+        self.url = url
+        self.subtitleLanguages = subtitleLanguages
+        self.maxHeight = maxHeight
+        self.entries = entries
+    }
 
     public static func parse(_ data: Data) throws -> VideoInfo {
         guard let j = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -62,6 +78,13 @@ public struct VideoInfo: Sendable, Equatable {
                 entries.append(PlaylistEntry(id: id, title: str(e["title"]) ?? id, url: url, duration: num(e["duration"])))
             }
         }
+        var maxHeight: Int?
+        if let formats = j["formats"] as? [[String: Any]] {
+            for f in formats {
+                guard let h = num(f["height"]), (f["vcodec"] as? String) != "none" else { continue }
+                maxHeight = max(maxHeight ?? 0, Int(h))
+            }
+        }
         return VideoInfo(
             isPlaylist: isPlaylist,
             id: str(j["id"]) ?? "",
@@ -71,6 +94,7 @@ public struct VideoInfo: Sendable, Equatable {
             thumbnail: thumb,
             url: str(j["webpage_url"]) ?? str(j["original_url"]),
             subtitleLanguages: langs.sorted(),
+            maxHeight: maxHeight,
             entries: entries
         )
     }

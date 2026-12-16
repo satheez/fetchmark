@@ -1,49 +1,176 @@
 {
-  "note": "Short versions of what `yt-dlp --dump-single-json --flat-playlist` prints, and what each app must take from them.",
+  "note": "Short versions of what `yt-dlp --dump-single-json --flat-playlist` prints, and what each app must take from them. maxHeight is the tallest video format (storyboards and audio-only formats have vcodec 'none'), or null when yt-dlp lists no formats.",
   "cases": [
     {
       "name": "single video",
       "json": {
-        "id": "jNQXAC9IVRw", "title": "Me at the zoo", "channel": "jawed", "uploader": "jawed",
-        "duration": 19, "thumbnail": "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg",
-        "webpage_url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "_type": "video",
-        "subtitles": { "en": [{ "ext": "vtt" }] }, "automatic_captions": { "ta": [{ "ext": "vtt" }], "en": [{ "ext": "vtt" }] }
+        "id": "jNQXAC9IVRw",
+        "title": "Me at the zoo",
+        "channel": "jawed",
+        "uploader": "jawed",
+        "duration": 19,
+        "thumbnail": "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg",
+        "webpage_url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+        "_type": "video",
+        "subtitles": {
+          "en": [
+            {
+              "ext": "vtt"
+            }
+          ]
+        },
+        "automatic_captions": {
+          "ta": [
+            {
+              "ext": "vtt"
+            }
+          ],
+          "en": [
+            {
+              "ext": "vtt"
+            }
+          ]
+        },
+        "formats": [
+          {
+            "format_id": "140",
+            "vcodec": "none",
+            "acodec": "mp4a.40.2",
+            "height": null
+          },
+          {
+            "format_id": "160",
+            "vcodec": "avc1.4d400c",
+            "height": 144
+          },
+          {
+            "format_id": "137",
+            "vcodec": "avc1.640028",
+            "height": 1080
+          },
+          {
+            "format_id": "sb0",
+            "vcodec": "none",
+            "height": 90
+          },
+          {
+            "format_id": "18",
+            "vcodec": "avc1.42001E",
+            "acodec": "mp4a.40.2",
+            "height": 360
+          }
+        ]
       },
       "expect": {
-        "isPlaylist": false, "id": "jNQXAC9IVRw", "title": "Me at the zoo", "channel": "jawed", "duration": 19,
-        "thumbnail": "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg", "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
-        "subtitleLanguages": ["en", "ta"], "entries": []
+        "isPlaylist": false,
+        "id": "jNQXAC9IVRw",
+        "title": "Me at the zoo",
+        "channel": "jawed",
+        "duration": 19,
+        "thumbnail": "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg",
+        "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+        "subtitleLanguages": [
+          "en",
+          "ta"
+        ],
+        "maxHeight": 1080,
+        "entries": []
       }
     },
     {
       "name": "video with no channel, fractional length, thumbnails list only",
       "json": {
-        "id": "x1", "title": "Lecture 1", "uploader": "Uni", "duration": 3600.5,
-        "thumbnails": [{ "url": "https://i.ytimg.com/a.jpg", "preference": -10 }, { "url": "https://i.ytimg.com/b.jpg", "preference": 1 }],
+        "id": "x1",
+        "title": "Lecture 1",
+        "uploader": "Uni",
+        "duration": 3600.5,
+        "thumbnails": [
+          {
+            "url": "https://i.ytimg.com/a.jpg",
+            "preference": -10
+          },
+          {
+            "url": "https://i.ytimg.com/b.jpg",
+            "preference": 1
+          }
+        ],
         "original_url": "https://youtu.be/x1"
       },
       "expect": {
-        "isPlaylist": false, "id": "x1", "title": "Lecture 1", "channel": "Uni", "duration": 3600.5,
-        "thumbnail": "https://i.ytimg.com/b.jpg", "url": "https://youtu.be/x1", "subtitleLanguages": [], "entries": []
+        "isPlaylist": false,
+        "id": "x1",
+        "title": "Lecture 1",
+        "channel": "Uni",
+        "duration": 3600.5,
+        "thumbnail": "https://i.ytimg.com/b.jpg",
+        "url": "https://youtu.be/x1",
+        "subtitleLanguages": [],
+        "maxHeight": null,
+        "entries": []
       }
     },
     {
       "name": "playlist",
       "json": {
-        "_type": "playlist", "id": "PL1", "title": "Course", "channel": "Uni", "webpage_url": "https://www.youtube.com/playlist?list=PL1",
+        "_type": "playlist",
+        "id": "PL1",
+        "title": "Course",
+        "channel": "Uni",
+        "webpage_url": "https://www.youtube.com/playlist?list=PL1",
         "entries": [
-          { "_type": "url", "ie_key": "Youtube", "id": "a1", "url": "https://www.youtube.com/watch?v=a1", "title": "Part 1", "duration": 60 },
-          { "_type": "url", "ie_key": "Youtube", "id": "a2", "title": "Part 2", "duration": null },
-          { "_type": "url", "ie_key": "Youtube", "id": "a3", "url": "a3", "title": null }
+          {
+            "_type": "url",
+            "ie_key": "Youtube",
+            "id": "a1",
+            "url": "https://www.youtube.com/watch?v=a1",
+            "title": "Part 1",
+            "duration": 60
+          },
+          {
+            "_type": "url",
+            "ie_key": "Youtube",
+            "id": "a2",
+            "title": "Part 2",
+            "duration": null
+          },
+          {
+            "_type": "url",
+            "ie_key": "Youtube",
+            "id": "a3",
+            "url": "a3",
+            "title": null
+          }
         ]
       },
       "expect": {
-        "isPlaylist": true, "id": "PL1", "title": "Course", "channel": "Uni", "duration": null, "thumbnail": null,
-        "url": "https://www.youtube.com/playlist?list=PL1", "subtitleLanguages": [],
+        "isPlaylist": true,
+        "id": "PL1",
+        "title": "Course",
+        "channel": "Uni",
+        "duration": null,
+        "thumbnail": null,
+        "url": "https://www.youtube.com/playlist?list=PL1",
+        "subtitleLanguages": [],
+        "maxHeight": null,
         "entries": [
-          { "id": "a1", "title": "Part 1", "url": "https://www.youtube.com/watch?v=a1", "duration": 60 },
-          { "id": "a2", "title": "Part 2", "url": "https://www.youtube.com/watch?v=a2", "duration": null },
-          { "id": "a3", "title": "a3", "url": "https://www.youtube.com/watch?v=a3", "duration": null }
+          {
+            "id": "a1",
+            "title": "Part 1",
+            "url": "https://www.youtube.com/watch?v=a1",
+            "duration": 60
+          },
+          {
+            "id": "a2",
+            "title": "Part 2",
+            "url": "https://www.youtube.com/watch?v=a2",
+            "duration": null
+          },
+          {
+            "id": "a3",
+            "title": "a3",
+            "url": "https://www.youtube.com/watch?v=a3",
+            "duration": null
+          }
         ]
       }
     }

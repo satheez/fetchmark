@@ -6,6 +6,19 @@ struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: EngineManager
 
+    static let browsers = ["chrome", "firefox", "safari", "edge", "brave", "opera", "vivaldi", "chromium"]
+
+    static func browserName(_ id: String) -> String {
+        ["chrome": "Google Chrome", "firefox": "Firefox", "safari": "Safari", "edge": "Microsoft Edge", "brave": "Brave",
+         "opera": "Opera", "vivaldi": "Vivaldi", "chromium": "Chromium"][id] ?? id
+    }
+
+    /// "500K" → "500 KB/s", "5M" → "5 MB/s".
+    static func speedName(_ v: String) -> String {
+        let unit = ["K": "KB/s", "M": "MB/s", "G": "GB/s"][String(v.suffix(1))] ?? "B/s"
+        return String(v.dropLast()) + " " + unit
+    }
+
     static let subtitleLanguages = ["en", "ta", "si", "hi", "ml", "te", "kn", "ar", "zh-Hans", "ja", "ko", "fr", "de", "es", "pt", "ru"]
 
     var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
@@ -22,7 +35,7 @@ struct SettingsView: View {
                     Label(model.t("settings.saveFolder"), systemImage: "folder")
                 }
                 Picker(selection: $model.defaultPreset) {
-                    ForEach(model.presets) { Text(model.t($0.label)).tag($0.id) }
+                    ForEach(model.presets) { Text(model.presetLabel($0.id)).tag($0.id) }
                 } label: {
                     Label(model.t("settings.defaultFormat"), systemImage: "film")
                 }
@@ -37,6 +50,11 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker(selection: $model.container) {
+                    ForEach(model.shared.presets.containers, id: \.self) { Text(model.t("container.\($0)")).tag($0) }
+                } label: {
+                    Label(model.t("home.container"), systemImage: "doc")
+                }
                 Picker(selection: $model.subtitles) {
                     Text(model.t("settings.subtitlesOff")).tag("off")
                     Text(model.t("settings.subtitlesEmbed")).tag("embed")
@@ -44,14 +62,59 @@ struct SettingsView: View {
                 } label: {
                     Label(model.t("settings.subtitles"), systemImage: "captions.bubble")
                 }
-                Picker(selection: $model.subtitleLanguage) {
-                    ForEach(Self.subtitleLanguages, id: \.self) { Text(LanguageNames.name($0)).tag($0) }
-                } label: {
-                    Label(model.t("settings.subtitleLanguage"), systemImage: "globe")
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField(text: $model.subtitleLanguages, prompt: Text("en,ta")) {
+                        Label(model.t("settings.subtitleLanguage"), systemImage: "globe")
+                    }
+                    Text(model.t("settings.subtitleLanguageHelp")).font(.caption).foregroundStyle(.secondary)
                 }
                 .disabled(model.subtitles == "off")
+                Toggle(isOn: $model.autoSubtitles) {
+                    Label(model.t("home.autoSubtitles"), systemImage: "waveform")
+                }
+                .disabled(model.subtitles == "off")
+                Picker(selection: $model.sponsorBlock) {
+                    ForEach(model.shared.presets.options.sponsorBlock, id: \.self) { Text(model.t("sponsor.\($0)")).tag($0) }
+                } label: {
+                    Label(model.t("home.sponsorBlock"), systemImage: "forward.end")
+                }
+                Toggle(isOn: $model.embedExtras) {
+                    Label(model.t("home.embedExtras"), systemImage: "photo.on.rectangle")
+                }
             } header: {
-                Text(model.t("settings.subtitles"))
+                Text(model.t("settings.downloadOptions"))
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker(selection: $model.cookiesBrowser) {
+                        Text(model.t("settings.cookiesNone")).tag("")
+                        ForEach(Self.browsers, id: \.self) { Text(Self.browserName($0)).tag($0) }
+                    } label: {
+                        Label(model.t("settings.cookies"), systemImage: "person.badge.key")
+                    }
+                    Text(model.t("settings.cookiesHelp")).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if model.cookiesBrowser == "safari" {
+                        Text(model.t("settings.cookiesSafari")).font(.caption).foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Picker(selection: $model.speedLimit) {
+                    ForEach(model.shared.presets.options.speedLimits, id: \.self) { v in
+                        Text(v.isEmpty ? model.t("settings.speedNone") : Self.speedName(v)).tag(v)
+                    }
+                } label: {
+                    Label(model.t("settings.speedLimit"), systemImage: "speedometer")
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField(text: $model.proxy, prompt: Text("socks5://127.0.0.1:1080")) {
+                        Label(model.t("settings.proxy"), systemImage: "network")
+                    }
+                    Text(model.t("settings.proxyHelp")).font(.caption).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text(model.t("settings.network"))
             }
 
             Section {
@@ -99,10 +162,12 @@ struct SettingsView: View {
             }
 
             Section {
-                LabeledContent {
-                    Text(model.t("settings.version", ["version": appVersion])).foregroundStyle(.secondary)
-                } label: {
-                    Label("Fetchmark", systemImage: "info.circle")
+                HStack(spacing: 12) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Fetchmark").font(.headline)
+                        Text(model.t("settings.version", ["version": appVersion])).foregroundStyle(.secondary)
+                    }
                 }
                 Text(model.t("settings.aboutText")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 4) {
@@ -110,6 +175,9 @@ struct SettingsView: View {
                     Text(model.t("notice.text")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Link("github.com/satheez/fetchmark", destination: URL(string: "https://github.com/satheez/fetchmark")!)
+                if let url = URL(string: model.shared.sites.listUrl) {
+                    Link(model.t("settings.supportedSites"), destination: url)
+                }
             } header: {
                 Text(model.t("settings.about"))
             }

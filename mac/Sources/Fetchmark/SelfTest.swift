@@ -52,41 +52,53 @@ enum SelfTest {
         // YouTube often blocks data-centre computers, so these steps report but don't fail the test,
         // unless FETCHMARK_SELFTEST_STRICT=1.
         let strict = ProcessInfo.processInfo.environment["FETCHMARK_SELFTEST_STRICT"] == "1"
-        let url = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
         let builder = ArgumentBuilder(presets: files.presets, progress: files.progress)
         let parser = ProgressParser(spec: files.progress)
         let classifier = ErrorClassifier(rules: files.errors)
-        do {
-            let r = try await ProcessRunner.run(engine.ytdlp, builder.info(url: url, deno: engine.denoPath, noPlaylist: true))
-            if r.status == 0, let info = try? VideoInfo.parse(Data(r.output.utf8)) {
-                note("✓ info: \(info.title), \(Formatting.duration(info.duration)), by \(info.channel ?? "?")")
-            } else {
-                note("! info failed (\(classifier.classify(r.error).kind)): \(ErrorClassifier.detail(from: r.error))")
-                return strict ? 1 : 0
-            }
-            let out = folder.appendingPathComponent("downloads")
-            let request = DownloadRequest(url: url, presetID: "audio-m4a", folder: out.path, template: files.progress.defaultTemplate,
-                                          subtitles: "off", subtitleLanguage: "en", noPlaylist: true)
-            let d = try await ProcessRunner.run(engine.ytdlp, builder.download(request, ffmpeg: engine.folder.path, deno: engine.denoPath))
-            var path: String?
-            var updates = 0
-            for line in d.output.components(separatedBy: "\n") {
-                switch parser.parse(line) {
-                case .done(let p): path = p
-                case .progress: updates += 1
-                default: break
+        // A YouTube video as M4A with its cover and details, and a 10-second part of an Internet Archive film
+        // as 360p MKV, so other sites, the part option and the container are checked too.
+        var youtube = DownloadRequest(url: "https://www.youtube.com/watch?v=jNQXAC9IVRw", presetID: "audio-m4a",
+                                      folder: folder.appendingPathComponent("downloads").path, template: files.progress.defaultTemplate)
+        youtube.embedExtras = true
+        var archive = DownloadRequest(url: "https://archive.org/details/BigBuckBunny_124", presetID: "video-360",
+                                      folder: youtube.folder, template: "%(title).60s [%(id)s].%(ext)s")
+        archive.container = "mkv"
+        archive.sectionStart = "0:20"
+        archive.sectionEnd = "0:30"
+        archive.embedExtras = true
+        var failed = false
+        for request in [youtube, archive] {
+            do {
+                let r = try await ProcessRunner.run(engine.ytdlp, builder.info(url: request.url, deno: engine.denoPath, noPlaylist: true))
+                guard r.status == 0, let info = try? VideoInfo.parse(Data(r.output.utf8)) else {
+                    note("! info failed for \(request.url) (\(classifier.classify(r.error).kind)): \(ErrorClassifier.detail(from: r.error))")
+                    failed = true
+                    continue
                 }
+                note("✓ info: \(info.title), \(Formatting.duration(info.duration)), by \(info.channel ?? "?"), best \(info.maxHeight.map { "\($0)p" } ?? "?")")
+                let d = try await ProcessRunner.run(engine.ytdlp, builder.download(request, ffmpeg: engine.folder.path, deno: engine.denoPath))
+                var path: String?
+                var updates = 0
+                for line in d.output.components(separatedBy: "\n") {
+                    switch parser.parse(line) {
+                    case .done(let p): path = p
+                    case .progress: updates += 1
+                    default: break
+                    }
+                }
+                if d.status == 0, let path, FileManager.default.fileExists(atPath: path) {
+                    let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
+                    note("✓ downloaded \(URL(fileURLWithPath: path).lastPathComponent), \(size / 1024) KB, \(updates) progress lines")
+                } else {
+                    note("! download failed for \(request.url) (\(classifier.classify(d.error).kind)): \(ErrorClassifier.detail(from: d.error))")
+                    failed = true
+                }
+            } catch {
+                note("! \(error.localizedDescription)")
+                failed = true
             }
-            if d.status == 0, let path, FileManager.default.fileExists(atPath: path) {
-                note("✓ downloaded \(URL(fileURLWithPath: path).lastPathComponent) with \(updates) progress lines")
-            } else {
-                note("! download failed (\(classifier.classify(d.error).kind)): \(ErrorClassifier.detail(from: d.error))")
-                return strict ? 1 : 0
-            }
-        } catch {
-            note("! \(error.localizedDescription)")
-            return strict ? 1 : 0
         }
-        return 0
+        return failed && strict ? 1 : 0
+
     }
 }

@@ -2,6 +2,19 @@ import AppKit
 import FetchmarkCore
 import SwiftUI
 
+/// What the user picked on the Download page.
+struct DownloadChoices: Equatable {
+    var preset: String
+    var container: String
+    var subtitles: String
+    var subtitleLanguages: [String]
+    var autoSubtitles: Bool
+    var sectionStart = ""
+    var sectionEnd = ""
+    var sponsorBlock: String
+    var embedExtras: Bool
+}
+
 enum Page: String, CaseIterable, Identifiable {
     case download, downloads, history, settings
     var id: String { rawValue }
@@ -41,7 +54,16 @@ final class AppModel: ObservableObject {
     @Published var defaultPreset: String { didSet { defaults.set(defaultPreset, forKey: "defaultPreset") } }
     @Published var filenameTemplate: String { didSet { defaults.set(filenameTemplate, forKey: "filenameTemplate") } }
     @Published var subtitles: String { didSet { defaults.set(subtitles, forKey: "subtitles") } }
-    @Published var subtitleLanguage: String { didSet { defaults.set(subtitleLanguage, forKey: "subtitleLanguage") } }
+    @Published var subtitleLanguages: String { didSet { defaults.set(subtitleLanguages, forKey: "subtitleLanguages") } }
+    @Published var autoSubtitles: Bool { didSet { defaults.set(autoSubtitles, forKey: "autoSubtitles") } }
+    @Published var container: String { didSet { defaults.set(container, forKey: "container") } }
+    @Published var embedExtras: Bool { didSet { defaults.set(embedExtras, forKey: "embedExtras") } }
+    @Published var sponsorBlock: String { didSet { defaults.set(sponsorBlock, forKey: "sponsorBlock") } }
+    @Published var cookiesBrowser: String { didSet { defaults.set(cookiesBrowser, forKey: "cookiesBrowser") } }
+    @Published var speedLimit: String { didSet { defaults.set(speedLimit, forKey: "speedLimit") } }
+    @Published var proxy: String { didSet { defaults.set(proxy, forKey: "proxy") } }
+    /// Sample video for the README pictures.
+    @Published var demoInfo: VideoInfo?
     @Published var theme: String { didSet { defaults.set(theme, forKey: "theme"); applyTheme() } }
     @Published var language: String {
         didSet { defaults.set(language, forKey: "language"); strings = Strings(table: shared.strings, language: language) }
@@ -65,7 +87,14 @@ final class AppModel: ObservableObject {
         defaultPreset = defaults.string(forKey: "defaultPreset") ?? files.presets.default
         filenameTemplate = defaults.string(forKey: "filenameTemplate") ?? files.progress.defaultTemplate
         subtitles = defaults.string(forKey: "subtitles") ?? "off"
-        subtitleLanguage = defaults.string(forKey: "subtitleLanguage") ?? "en"
+        subtitleLanguages = defaults.string(forKey: "subtitleLanguages") ?? "en"
+        autoSubtitles = defaults.object(forKey: "autoSubtitles") as? Bool ?? true
+        container = defaults.string(forKey: "container") ?? files.presets.containers[0]
+        embedExtras = defaults.object(forKey: "embedExtras") as? Bool ?? true
+        sponsorBlock = defaults.string(forKey: "sponsorBlock") ?? "off"
+        cookiesBrowser = defaults.string(forKey: "cookiesBrowser") ?? ""
+        speedLimit = defaults.string(forKey: "speedLimit") ?? ""
+        proxy = defaults.string(forKey: "proxy") ?? ""
         theme = defaults.string(forKey: "theme") ?? "system"
         acceptedNotice = defaults.bool(forKey: "acceptedNotice")
 
@@ -83,7 +112,18 @@ final class AppModel: ObservableObject {
 
     var presets: [Preset] { shared.presets.presets }
 
-    func presetLabel(_ id: String) -> String { t(shared.presets.preset(id: id).label) }
+    /// "Video · 1080p", "Audio · MP3".
+    func presetLabel(_ id: String) -> String {
+        let p = shared.presets.preset(id: id)
+        return t(p.isAudio ? "kind.audio" : "kind.video") + " · " + t(p.label)
+    }
+
+    /// The download choices that start from Settings and can be changed per download.
+    func defaultChoices() -> DownloadChoices {
+        DownloadChoices(preset: shared.presets.preset(id: defaultPreset).id, container: container, subtitles: subtitles,
+                        subtitleLanguages: subtitleLanguages.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
+                        autoSubtitles: autoSubtitles, sponsorBlock: sponsorBlock, embedExtras: embedExtras)
+    }
 
     func applyTheme() {
         switch theme {
@@ -93,16 +133,35 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func request(url: String, preset: String, subtitles: String? = nil, subtitleLanguage: String? = nil, noPlaylist: Bool? = nil) -> DownloadRequest {
-        DownloadRequest(url: url, presetID: preset, folder: saveFolder, template: filenameTemplate,
-                        subtitles: subtitles ?? self.subtitles, subtitleLanguage: subtitleLanguage ?? self.subtitleLanguage,
-                        noPlaylist: noPlaylist ?? Links.wantsSingleVideo(url))
+    func request(url: String, choices: DownloadChoices? = nil, noPlaylist: Bool? = nil) -> DownloadRequest {
+        let c = choices ?? defaultChoices()
+        var r = DownloadRequest(url: url, presetID: c.preset, folder: saveFolder, template: filenameTemplate)
+        r.container = c.container
+        r.subtitles = c.subtitles
+        r.subtitleLanguages = c.subtitleLanguages.joined(separator: ",")
+        r.autoSubtitles = c.autoSubtitles
+        r.sectionStart = c.sectionStart
+        r.sectionEnd = c.sectionEnd
+        r.sponsorBlock = c.sponsorBlock
+        r.embedExtras = c.embedExtras
+        r.cookiesBrowser = cookiesBrowser
+        r.speedLimit = speedLimit
+        r.proxy = proxy
+        r.noPlaylist = noPlaylist ?? Links.wantsSingleVideo(url)
+        return r
+    }
+
+    func request(url: String, preset: String, noPlaylist: Bool? = nil) -> DownloadRequest {
+        var c = defaultChoices()
+        c.preset = preset
+        return request(url: url, choices: c, noPlaylist: noPlaylist)
     }
 
     /// Asks yt-dlp about a link.
     func fetchInfo(_ url: String) async throws -> VideoInfo {
         guard engine.isReady else { throw EngineError.message(t("error.engineMissing")) }
-        let args = builder.info(url: url, deno: engine.denoPath, noPlaylist: Links.wantsSingleVideo(url))
+        let args = builder.info(url: url, deno: engine.denoPath, noPlaylist: Links.wantsSingleVideo(url),
+                                cookiesBrowser: cookiesBrowser, proxy: proxy)
         let r = try await ProcessRunner.run(engine.ytdlp, args)
         guard r.status == 0, let data = r.output.data(using: .utf8), !data.isEmpty else {
             throw EngineError.message(friendlyError(r.error))

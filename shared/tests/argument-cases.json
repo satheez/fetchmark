@@ -1,89 +1,591 @@
 {
-  "note": "Download and info options for yt-dlp. Each app builds them from shared/presets.json and must produce exactly these lists.",
+  "note": "yt-dlp options built from shared/presets.json and the user's choices. Each app must produce exactly these lists and values.",
   "download": [
     {
-      "name": "best video, no subtitles, with Deno",
-      "input": { "url": "https://www.youtube.com/watch?v=abc", "preset": "video-best", "folder": "/Users/me/Movies/Fetchmark", "template": "%(title)s.%(ext)s", "subtitles": "off", "subtitleLanguage": "en", "ffmpeg": "/engine/bin", "deno": "/engine/bin/deno", "noPlaylist": true },
-      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
-        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
-        "--print", "after_move:FMDONE|%(filepath)s",
-        "--ffmpeg-location", "/engine/bin",
-        "--js-runtimes", "deno:/engine/bin/deno",
+      "name": "best video, nothing extra, with Deno",
+      "input": {
+        "template": "%(title)s.%(ext)s",
+        "container": "mp4",
+        "subtitles": "off",
+        "subtitleLanguages": "en",
+        "autoSubtitles": true,
+        "sectionStart": "",
+        "sectionEnd": "",
+        "sponsorBlock": "off",
+        "embedExtras": false,
+        "cookiesBrowser": "",
+        "speedLimit": "",
+        "proxy": "",
+        "deno": "/engine/bin/deno",
+        "noPlaylist": true,
+        "url": "https://www.youtube.com/watch?v=abc",
+        "preset": "video-best",
+        "folder": "/Users/me/Movies/Fetchmark",
+        "ffmpeg": "/engine/bin"
+      },
+      "expect": [
+        "--ignore-config",
+        "--newline",
+        "--progress",
+        "--no-simulate",
+        "--no-mtime",
+        "--encoding",
+        "utf-8",
+        "--progress-template",
+        "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print",
+        "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location",
+        "/engine/bin",
+        "--js-runtimes",
+        "deno:/engine/bin/deno",
         "--no-playlist",
-        "-P", "/Users/me/Movies/Fetchmark",
-        "-o", "%(title)s.%(ext)s",
-        "-f", "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b",
-        "--merge-output-format", "mp4",
-        "--", "https://www.youtube.com/watch?v=abc"]
+        "-P",
+        "/Users/me/Movies/Fetchmark",
+        "-o",
+        "%(title)s.%(ext)s",
+        "-f",
+        "bv*+ba/b",
+        "-S",
+        "res,fps,vcodec:h264,acodec:m4a",
+        "--merge-output-format",
+        "mp4",
+        "--",
+        "https://www.youtube.com/watch?v=abc"
+      ]
     },
     {
-      "name": "720p with subtitles in the video, no Deno, playlist entry",
-      "input": { "url": "https://www.youtube.com/watch?v=xyz", "preset": "video-720", "folder": "C:\\Users\\me\\Videos", "template": "%(title)s [%(id)s].%(ext)s", "subtitles": "embed", "subtitleLanguage": "ta", "ffmpeg": "C:\\engine", "deno": null, "noPlaylist": false },
-      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
-        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
-        "--print", "after_move:FMDONE|%(filepath)s",
-        "--ffmpeg-location", "C:\\engine",
-        "-P", "C:\\Users\\me\\Videos",
-        "-o", "%(title)s [%(id)s].%(ext)s",
-        "-f", "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720]",
-        "--merge-output-format", "mp4",
-        "--write-subs", "--write-auto-subs", "--sub-langs", "ta", "--embed-subs",
-        "--", "https://www.youtube.com/watch?v=xyz"]
+      "name": "1080p in MKV, two subtitle languages added to the video, auto captions off, playlist entry",
+      "input": {
+        "template": "%(title)s [%(id)s].%(ext)s",
+        "container": "mkv",
+        "subtitles": "embed",
+        "subtitleLanguages": "ta, en ,ta",
+        "autoSubtitles": false,
+        "sectionStart": "",
+        "sectionEnd": "",
+        "sponsorBlock": "off",
+        "embedExtras": false,
+        "cookiesBrowser": "",
+        "speedLimit": "",
+        "proxy": "",
+        "deno": null,
+        "noPlaylist": false,
+        "url": "https://www.youtube.com/watch?v=xyz",
+        "preset": "video-1080",
+        "folder": "C:\\Users\\me\\Videos",
+        "ffmpeg": "C:\\engine"
+      },
+      "expect": [
+        "--ignore-config",
+        "--newline",
+        "--progress",
+        "--no-simulate",
+        "--no-mtime",
+        "--encoding",
+        "utf-8",
+        "--progress-template",
+        "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print",
+        "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location",
+        "C:\\engine",
+        "-P",
+        "C:\\Users\\me\\Videos",
+        "-o",
+        "%(title)s [%(id)s].%(ext)s",
+        "-f",
+        "bv*+ba/b",
+        "-S",
+        "res:1080,fps,vcodec:h264,acodec:m4a",
+        "--merge-output-format",
+        "mkv",
+        "--write-subs",
+        "--sub-langs",
+        "ta,en",
+        "--embed-subs",
+        "--",
+        "https://www.youtube.com/watch?v=xyz"
+      ]
     },
     {
-      "name": "MP3 with subtitles as .srt",
-      "input": { "url": "https://youtu.be/abc", "preset": "audio-mp3", "folder": "/tmp/out", "template": "%(title)s.%(ext)s", "subtitles": "srt", "subtitleLanguage": "en", "ffmpeg": "/e", "deno": "/e/deno", "noPlaylist": true },
-      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
-        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
-        "--print", "after_move:FMDONE|%(filepath)s",
-        "--ffmpeg-location", "/e",
-        "--js-runtimes", "deno:/e/deno",
+      "name": "MP3 with subtitles as .srt, cover and details, sign-in from Firefox",
+      "input": {
+        "template": "%(title)s.%(ext)s",
+        "container": "mp4",
+        "subtitles": "srt",
+        "subtitleLanguages": "en",
+        "autoSubtitles": true,
+        "sectionStart": "",
+        "sectionEnd": "",
+        "sponsorBlock": "off",
+        "embedExtras": true,
+        "cookiesBrowser": "Firefox",
+        "speedLimit": "",
+        "proxy": "",
+        "deno": "/e/deno",
+        "noPlaylist": true,
+        "url": "https://youtu.be/abc",
+        "preset": "audio-mp3",
+        "folder": "/tmp/out",
+        "ffmpeg": "/e"
+      },
+      "expect": [
+        "--ignore-config",
+        "--newline",
+        "--progress",
+        "--no-simulate",
+        "--no-mtime",
+        "--encoding",
+        "utf-8",
+        "--progress-template",
+        "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print",
+        "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location",
+        "/e",
+        "--js-runtimes",
+        "deno:/e/deno",
+        "--cookies-from-browser",
+        "firefox",
         "--no-playlist",
-        "-P", "/tmp/out",
-        "-o", "%(title)s.%(ext)s",
-        "-f", "ba/b",
-        "-x", "--audio-format", "mp3", "--audio-quality", "0",
-        "--write-subs", "--write-auto-subs", "--sub-langs", "en", "--convert-subs", "srt",
-        "--", "https://youtu.be/abc"]
+        "-P",
+        "/tmp/out",
+        "-o",
+        "%(title)s.%(ext)s",
+        "-f",
+        "ba/b",
+        "-x",
+        "--audio-format",
+        "mp3",
+        "--audio-quality",
+        "0",
+        "--write-subs",
+        "--write-auto-subs",
+        "--sub-langs",
+        "en",
+        "--convert-subs",
+        "srt",
+        "--embed-metadata",
+        "--embed-chapters",
+        "--embed-thumbnail",
+        "--",
+        "https://youtu.be/abc"
+      ]
     },
     {
-      "name": "M4A ignores 'add to the video' subtitles; unsafe and empty templates fall back",
-      "input": { "url": "https://youtu.be/abc", "preset": "audio-m4a", "folder": "/tmp/out", "template": "../../%(title)s.%(ext)s", "subtitles": "embed", "subtitleLanguage": "en", "ffmpeg": "/e", "deno": null, "noPlaylist": false },
-      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
-        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
-        "--print", "after_move:FMDONE|%(filepath)s",
-        "--ffmpeg-location", "/e",
-        "-P", "/tmp/out",
-        "-o", "%(title)s.%(ext)s",
-        "-f", "ba[ext=m4a]/ba/b",
-        "-x", "--audio-format", "m4a",
-        "--", "https://youtu.be/abc"]
+      "name": "WAV can't hold a cover; M4A ignores 'add to the video' subtitles; unsafe template falls back",
+      "input": {
+        "template": "../../%(title)s.%(ext)s",
+        "container": "mp4",
+        "subtitles": "embed",
+        "subtitleLanguages": "en",
+        "autoSubtitles": true,
+        "sectionStart": "",
+        "sectionEnd": "",
+        "sponsorBlock": "off",
+        "embedExtras": true,
+        "cookiesBrowser": "",
+        "speedLimit": "",
+        "proxy": "",
+        "deno": null,
+        "noPlaylist": false,
+        "url": "https://youtu.be/abc",
+        "preset": "audio-wav",
+        "folder": "/tmp/out",
+        "ffmpeg": "/e"
+      },
+      "expect": [
+        "--ignore-config",
+        "--newline",
+        "--progress",
+        "--no-simulate",
+        "--no-mtime",
+        "--encoding",
+        "utf-8",
+        "--progress-template",
+        "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print",
+        "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location",
+        "/e",
+        "-P",
+        "/tmp/out",
+        "-o",
+        "%(title)s.%(ext)s",
+        "-f",
+        "ba/b",
+        "-x",
+        "--audio-format",
+        "wav",
+        "--embed-metadata",
+        "--embed-chapters",
+        "--",
+        "https://youtu.be/abc"
+      ]
     },
     {
-      "name": "unknown preset uses the default; blank template falls back",
-      "input": { "url": "https://youtu.be/abc", "preset": "nope", "folder": "/tmp/out", "template": "   ", "subtitles": "off", "subtitleLanguage": "en", "ffmpeg": "/e", "deno": null, "noPlaylist": true },
-      "expect": ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
-        "--progress-template", "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
-        "--print", "after_move:FMDONE|%(filepath)s",
-        "--ffmpeg-location", "/e",
+      "name": "a part of the video, SponsorBlock cut, speed limit and proxy",
+      "input": {
+        "template": "%(title)s.%(ext)s",
+        "container": "mp4",
+        "subtitles": "off",
+        "subtitleLanguages": "en",
+        "autoSubtitles": true,
+        "sectionStart": "1:30",
+        "sectionEnd": "1:02:45",
+        "sponsorBlock": "remove",
+        "embedExtras": false,
+        "cookiesBrowser": "",
+        "speedLimit": "5m",
+        "proxy": "socks5://127.0.0.1:1080",
+        "deno": null,
+        "noPlaylist": true,
+        "url": "https://vimeo.com/123",
+        "preset": "video-720",
+        "folder": "/tmp/out",
+        "ffmpeg": "/e"
+      },
+      "expect": [
+        "--ignore-config",
+        "--newline",
+        "--progress",
+        "--no-simulate",
+        "--no-mtime",
+        "--encoding",
+        "utf-8",
+        "--progress-template",
+        "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print",
+        "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location",
+        "/e",
+        "--proxy",
+        "socks5://127.0.0.1:1080",
+        "-r",
+        "5M",
         "--no-playlist",
-        "-P", "/tmp/out",
-        "-o", "%(title)s.%(ext)s",
-        "-f", "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b",
-        "--merge-output-format", "mp4",
-        "--", "https://youtu.be/abc"]
+        "-P",
+        "/tmp/out",
+        "-o",
+        "%(title)s.%(ext)s",
+        "-f",
+        "bv*+ba/b",
+        "-S",
+        "res:720,fps,vcodec:h264,acodec:m4a",
+        "--merge-output-format",
+        "mp4",
+        "--sponsorblock-remove",
+        "default",
+        "--download-sections",
+        "*90-3765",
+        "--force-keyframes-at-cuts",
+        "--",
+        "https://vimeo.com/123"
+      ]
+    },
+    {
+      "name": "from a time to the end, SponsorBlock chapters; bad browser, speed and proxy are left out",
+      "input": {
+        "template": "%(title)s.%(ext)s",
+        "container": "mp4",
+        "subtitles": "off",
+        "subtitleLanguages": "en",
+        "autoSubtitles": true,
+        "sectionStart": "45",
+        "sectionEnd": "",
+        "sponsorBlock": "mark",
+        "embedExtras": false,
+        "cookiesBrowser": "netscape",
+        "speedLimit": "fast",
+        "proxy": "ftp://x",
+        "deno": null,
+        "noPlaylist": true,
+        "url": "https://youtu.be/abc",
+        "preset": "video-compat",
+        "folder": "/tmp/out",
+        "ffmpeg": "/e"
+      },
+      "expect": [
+        "--ignore-config",
+        "--newline",
+        "--progress",
+        "--no-simulate",
+        "--no-mtime",
+        "--encoding",
+        "utf-8",
+        "--progress-template",
+        "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print",
+        "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location",
+        "/e",
+        "--no-playlist",
+        "-P",
+        "/tmp/out",
+        "-o",
+        "%(title)s.%(ext)s",
+        "-f",
+        "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*[vcodec^=avc1]+ba/b[vcodec^=avc1]/bv*+ba/b",
+        "--merge-output-format",
+        "mp4",
+        "--sponsorblock-mark",
+        "all",
+        "--download-sections",
+        "*45-inf",
+        "--force-keyframes-at-cuts",
+        "--",
+        "https://youtu.be/abc"
+      ]
+    },
+    {
+      "name": "unknown preset and container use the defaults; blank template and backwards times are ignored",
+      "input": {
+        "template": "   ",
+        "container": "avi",
+        "subtitles": "off",
+        "subtitleLanguages": "en",
+        "autoSubtitles": true,
+        "sectionStart": "2:00",
+        "sectionEnd": "1:00",
+        "sponsorBlock": "off",
+        "embedExtras": false,
+        "cookiesBrowser": "",
+        "speedLimit": "",
+        "proxy": "",
+        "deno": null,
+        "noPlaylist": true,
+        "url": "https://youtu.be/abc",
+        "preset": "nope",
+        "folder": "/tmp/out",
+        "ffmpeg": "/e"
+      },
+      "expect": [
+        "--ignore-config",
+        "--newline",
+        "--progress",
+        "--no-simulate",
+        "--no-mtime",
+        "--encoding",
+        "utf-8",
+        "--progress-template",
+        "download:FM|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print",
+        "after_move:FMDONE|%(filepath)s",
+        "--ffmpeg-location",
+        "/e",
+        "--no-playlist",
+        "-P",
+        "/tmp/out",
+        "-o",
+        "%(title)s.%(ext)s",
+        "-f",
+        "bv*+ba/b",
+        "-S",
+        "res,fps,vcodec:h264,acodec:m4a",
+        "--merge-output-format",
+        "mp4",
+        "--",
+        "https://youtu.be/abc"
+      ]
     }
   ],
   "info": [
     {
       "name": "single video",
-      "input": { "url": "https://www.youtube.com/watch?v=abc&list=PL1", "deno": "/e/deno", "noPlaylist": true },
-      "expect": ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist", "--js-runtimes", "deno:/e/deno", "--no-playlist", "--", "https://www.youtube.com/watch?v=abc&list=PL1"]
+      "input": {
+        "url": "https://www.youtube.com/watch?v=abc&list=PL1",
+        "deno": "/e/deno",
+        "noPlaylist": true,
+        "cookiesBrowser": "",
+        "proxy": ""
+      },
+      "expect": [
+        "--ignore-config",
+        "--no-warnings",
+        "--encoding",
+        "utf-8",
+        "--dump-single-json",
+        "--flat-playlist",
+        "--js-runtimes",
+        "deno:/e/deno",
+        "--no-playlist",
+        "--",
+        "https://www.youtube.com/watch?v=abc&list=PL1"
+      ]
     },
     {
-      "name": "playlist, no Deno",
-      "input": { "url": "https://www.youtube.com/playlist?list=PL1", "deno": null, "noPlaylist": false },
-      "expect": ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist", "--", "https://www.youtube.com/playlist?list=PL1"]
+      "name": "playlist, no Deno, sign-in from Chrome through a proxy",
+      "input": {
+        "url": "https://www.youtube.com/playlist?list=PL1",
+        "deno": null,
+        "noPlaylist": false,
+        "cookiesBrowser": "chrome",
+        "proxy": "http://proxy.local:8080"
+      },
+      "expect": [
+        "--ignore-config",
+        "--no-warnings",
+        "--encoding",
+        "utf-8",
+        "--dump-single-json",
+        "--flat-playlist",
+        "--cookies-from-browser",
+        "chrome",
+        "--proxy",
+        "http://proxy.local:8080",
+        "--",
+        "https://www.youtube.com/playlist?list=PL1"
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "start": "",
+      "end": "",
+      "expect": null
+    },
+    {
+      "start": "0",
+      "end": "",
+      "expect": null
+    },
+    {
+      "start": "0:00",
+      "end": "",
+      "expect": null
+    },
+    {
+      "start": "1:30",
+      "end": "2:00",
+      "expect": "*90-120"
+    },
+    {
+      "start": "",
+      "end": "45",
+      "expect": "*0-45"
+    },
+    {
+      "start": "1:00:00",
+      "end": "",
+      "expect": "*3600-inf"
+    },
+    {
+      "start": " 10 ",
+      "end": "1:00:05",
+      "expect": "*10-3605"
+    },
+    {
+      "start": "2:00",
+      "end": "1:59",
+      "expect": "invalid"
+    },
+    {
+      "start": "1:00",
+      "end": "1:00",
+      "expect": "invalid"
+    },
+    {
+      "start": "1:75",
+      "end": "",
+      "expect": "invalid"
+    },
+    {
+      "start": "abc",
+      "end": "",
+      "expect": "invalid"
+    },
+    {
+      "start": "1.5",
+      "end": "",
+      "expect": "invalid"
+    },
+    {
+      "start": "-5",
+      "end": "",
+      "expect": "invalid"
+    }
+  ],
+  "subtitleLanguages": [
+    {
+      "input": "en",
+      "expect": "en"
+    },
+    {
+      "input": " ta , en,ta ",
+      "expect": "ta,en"
+    },
+    {
+      "input": "",
+      "expect": "en"
+    },
+    {
+      "input": "zh-Hans,pt-BR",
+      "expect": "zh-Hans,pt-BR"
+    },
+    {
+      "input": "all;rm -rf,en",
+      "expect": "en"
+    },
+    {
+      "input": "--exec",
+      "expect": "en"
+    }
+  ],
+  "speedLimits": [
+    {
+      "input": "",
+      "expect": null
+    },
+    {
+      "input": "5M",
+      "expect": "5M"
+    },
+    {
+      "input": "500k",
+      "expect": "500K"
+    },
+    {
+      "input": "1.5M",
+      "expect": "1.5M"
+    },
+    {
+      "input": "0",
+      "expect": null
+    },
+    {
+      "input": "fast",
+      "expect": null
+    },
+    {
+      "input": "5 M",
+      "expect": null
+    }
+  ],
+  "proxies": [
+    {
+      "input": "",
+      "expect": null
+    },
+    {
+      "input": "http://proxy.local:8080",
+      "expect": "http://proxy.local:8080"
+    },
+    {
+      "input": " socks5h://127.0.0.1:9050 ",
+      "expect": "socks5h://127.0.0.1:9050"
+    },
+    {
+      "input": "ftp://x",
+      "expect": null
+    },
+    {
+      "input": "proxy.local:8080",
+      "expect": null
+    },
+    {
+      "input": "http://a b",
+      "expect": null
     }
   ]
 }

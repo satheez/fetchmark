@@ -1,3 +1,4 @@
+import AppKit
 import FetchmarkCore
 import SwiftUI
 
@@ -9,10 +10,18 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: Binding(get: { Optional(model.page) }, set: { if let p = $0 { model.page = p } })) {
-                ForEach(Page.allCases) { page in
-                    Label(model.t("nav.\(page.rawValue)"), systemImage: page.icon)
-                        .badge(page == .downloads ? queue.activeCount : 0)
-                        .tag(page)
+                Section {
+                    ForEach(Page.allCases) { page in
+                        Label(model.t("nav.\(page.rawValue)"), systemImage: page.icon)
+                            .badge(page == .downloads ? queue.activeCount : 0)
+                            .tag(page)
+                    }
+                } header: {
+                    HStack(spacing: 8) {
+                        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 24, height: 24)
+                        Text(model.t("app.name")).font(.headline).foregroundStyle(.primary)
+                    }
+                    .padding(.bottom, 6)
                 }
             }
             .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
@@ -27,6 +36,7 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .tint(Brand.pink)
         .navigationTitle(model.t("nav.\(model.page.rawValue)"))
         .sheet(isPresented: Binding(get: { !model.acceptedNotice }, set: { _ in })) {
             NoticeSheet()
@@ -49,8 +59,10 @@ struct NoticeSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label(model.t("notice.title"), systemImage: "hand.raised")
-                .font(.title2.weight(.semibold))
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                Text(model.t("notice.title")).font(.title2.weight(.semibold))
+            }
             Text(model.t("notice.text"))
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(model.t("notice.agree"), isOn: $agreed)
@@ -68,6 +80,8 @@ struct NoticeSheet: View {
                     Task { await model.engine.install() }
                 }
                 .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .tint(Brand.pink)
                 .disabled(!agreed)
             }
         }
@@ -100,6 +114,7 @@ struct EngineCard: View {
                 Text(model.t("engine.setupText")).foregroundStyle(.secondary)
                 Button(model.t("engine.setup")) { Task { await engine.install() } }
                     .buttonStyle(.borderedProminent)
+                    .tint(Brand.pink)
             }
         }
     }
@@ -109,31 +124,6 @@ struct EngineCard: View {
             Label(model.t("engine.setupTitle"), systemImage: "shippingbox").font(.headline)
             content()
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(.quaternary.opacity(0.5)))
-    }
-}
-
-/// A video's picture, or a plain placeholder.
-struct Thumbnail: View {
-    let url: String?
-    var width: CGFloat = 200
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8).fill(.quaternary)
-            if let url, let u = URL(string: url) {
-                AsyncImage(url: u) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    Image(systemName: "play.rectangle").font(.title).foregroundStyle(.secondary)
-                }
-            } else {
-                Image(systemName: "play.rectangle").font(.title).foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: width, height: width * 9 / 16)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .card()
     }
 }

@@ -1,48 +1,190 @@
 {
-  "version": 1,
+  "version": 2,
   "default": "video-best",
+  "note": "Video presets sort formats with -S so the closest quality wins when the exact one isn't there. The app adds --merge-output-format for the chosen container (mp4 or mkv). 'height' hides a preset when the video's best quality is lower. 'thumbnail: false' means the file type can't hold a cover picture.",
+  "containers": [
+    "mp4",
+    "mkv"
+  ],
   "presets": [
     {
       "id": "video-best",
       "kind": "video",
       "label": "preset.videoBest",
-      "format": "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b",
-      "args": ["--merge-output-format", "mp4"]
+      "help": "help.videoBest",
+      "format": "bv*+ba/b",
+      "args": [
+        "-S",
+        "res,fps,vcodec:h264,acodec:m4a"
+      ]
+    },
+    {
+      "id": "video-compat",
+      "kind": "video",
+      "label": "preset.videoCompat",
+      "help": "help.videoCompat",
+      "format": "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*[vcodec^=avc1]+ba/b[vcodec^=avc1]/bv*+ba/b",
+      "args": []
+    },
+    {
+      "id": "video-2160",
+      "kind": "video",
+      "label": "preset.video2160",
+      "height": 2160,
+      "format": "bv*+ba/b",
+      "args": [
+        "-S",
+        "res:2160,fps,vcodec:h264,acodec:m4a"
+      ]
+    },
+    {
+      "id": "video-1440",
+      "kind": "video",
+      "label": "preset.video1440",
+      "height": 1440,
+      "format": "bv*+ba/b",
+      "args": [
+        "-S",
+        "res:1440,fps,vcodec:h264,acodec:m4a"
+      ]
     },
     {
       "id": "video-1080",
       "kind": "video",
       "label": "preset.video1080",
-      "format": "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]",
-      "args": ["--merge-output-format", "mp4"]
+      "height": 1080,
+      "format": "bv*+ba/b",
+      "args": [
+        "-S",
+        "res:1080,fps,vcodec:h264,acodec:m4a"
+      ]
     },
     {
       "id": "video-720",
       "kind": "video",
       "label": "preset.video720",
-      "format": "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720]",
-      "args": ["--merge-output-format", "mp4"]
+      "height": 720,
+      "format": "bv*+ba/b",
+      "args": [
+        "-S",
+        "res:720,fps,vcodec:h264,acodec:m4a"
+      ]
     },
     {
       "id": "video-480",
       "kind": "video",
       "label": "preset.video480",
-      "format": "bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=480]+ba/b[height<=480]",
-      "args": ["--merge-output-format", "mp4"]
+      "height": 480,
+      "format": "bv*+ba/b",
+      "args": [
+        "-S",
+        "res:480,fps,vcodec:h264,acodec:m4a"
+      ]
+    },
+    {
+      "id": "video-360",
+      "kind": "video",
+      "label": "preset.video360",
+      "height": 360,
+      "format": "bv*+ba/b",
+      "args": [
+        "-S",
+        "res:360,fps,vcodec:h264,acodec:m4a"
+      ]
     },
     {
       "id": "audio-m4a",
       "kind": "audio",
       "label": "preset.audioM4a",
+      "help": "help.audioM4a",
       "format": "ba[ext=m4a]/ba/b",
-      "args": ["-x", "--audio-format", "m4a"]
+      "args": [
+        "-x",
+        "--audio-format",
+        "m4a"
+      ]
     },
     {
       "id": "audio-mp3",
       "kind": "audio",
       "label": "preset.audioMp3",
+      "help": "help.audioMp3",
       "format": "ba/b",
-      "args": ["-x", "--audio-format", "mp3", "--audio-quality", "0"]
+      "args": [
+        "-x",
+        "--audio-format",
+        "mp3",
+        "--audio-quality",
+        "0"
+      ]
+    },
+    {
+      "id": "audio-opus",
+      "kind": "audio",
+      "label": "preset.audioOpus",
+      "help": "help.audioOpus",
+      "format": "ba[acodec=opus]/ba/b",
+      "args": [
+        "-x",
+        "--audio-format",
+        "opus"
+      ]
+    },
+    {
+      "id": "audio-flac",
+      "kind": "audio",
+      "label": "preset.audioFlac",
+      "help": "help.audioFlac",
+      "format": "ba/b",
+      "args": [
+        "-x",
+        "--audio-format",
+        "flac"
+      ]
+    },
+    {
+      "id": "audio-wav",
+      "kind": "audio",
+      "label": "preset.audioWav",
+      "help": "help.audioWav",
+      "format": "ba/b",
+      "args": [
+        "-x",
+        "--audio-format",
+        "wav"
+      ],
+      "thumbnail": false
     }
-  ]
+  ],
+  "options": {
+    "subtitles": [
+      "off",
+      "embed",
+      "srt"
+    ],
+    "sponsorBlock": [
+      "off",
+      "mark",
+      "remove"
+    ],
+    "cookieBrowsers": [
+      "brave",
+      "chrome",
+      "chromium",
+      "edge",
+      "firefox",
+      "opera",
+      "safari",
+      "vivaldi",
+      "whale"
+    ],
+    "speedLimits": [
+      "",
+      "500K",
+      "1M",
+      "2M",
+      "5M",
+      "10M"
+    ]
+  }
 }

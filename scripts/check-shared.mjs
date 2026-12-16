@@ -26,7 +26,12 @@ check(presets.presets.some((p) => p.id === presets.default), "the default preset
 for (const p of presets.presets) {
   check(p.label in en, `preset label ${p.label} is in en.json`);
   check(p.kind === "video" || p.kind === "audio", `preset ${p.id} kind`);
+  if (p.help) check(p.help in en, `preset help ${p.help} is in en.json`);
+  check(!p.args.includes("--merge-output-format"), `preset ${p.id} leaves the container to the app`);
 }
+for (const b of presets.options.speedLimits) check(b === "" || cleanSpeed(b) === b, `speed choice ${b} is valid`);
+const sites = load("shared/sites.json");
+check(sites.listUrl.startsWith("https://") && sites.popular.length > 0, "sites.json has a list link and popular sites");
 const errors = load("shared/errors.json");
 for (const r of errors.rules) check(r.message in en, `error message ${r.message} is in en.json`);
 check(errors.fallback.message in en, "fallback error message is in en.json");
@@ -107,21 +112,84 @@ function safeTemplate(t) {
   if (!s || s.includes("..")) return DEFAULT_TEMPLATE;
   return s;
 }
+// "90", "1:30" or "1:02:45" → seconds; "" → null; anything else → NaN.
+function parseTime(t) {
+  const s = (t || "").trim();
+  if (!s) return null;
+  let m;
+  if ((m = s.match(/^(\d{1,6})$/))) return Number(m[1]);
+  if ((m = s.match(/^(\d{1,4}):([0-5]\d)$/))) return Number(m[1]) * 60 + Number(m[2]);
+  if ((m = s.match(/^(\d{1,3}):([0-5]\d):([0-5]\d)$/))) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  return NaN;
+}
+// The part of the video to keep: "*start-end" for --download-sections, null for the whole video, "invalid" when the times don't make sense.
+function sectionSpec(start, end) {
+  const a = parseTime(start), b = parseTime(end);
+  if (Number.isNaN(a) || Number.isNaN(b)) return "invalid";
+  if (a === null && b === null) return null;
+  const from = a ?? 0;
+  if (b !== null && b <= from) return "invalid";
+  if (from === 0 && b === null) return null;
+  return `*${from}-${b === null ? "inf" : b}`;
+}
+function cleanLanguages(s) {
+  const out = [];
+  for (const raw of (s || "").split(",")) {
+    const t = raw.trim();
+    if (/^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$/.test(t) && !out.includes(t)) out.push(t);
+  }
+  return out.length ? out.join(",") : "en";
+}
+function cleanSpeed(s) {
+  const t = (s || "").trim().toUpperCase();
+  return /^[1-9]\d{0,5}(\.\d{1,2})?[KMG]?$/.test(t) ? t : null;
+}
+function cleanProxy(s) {
+  const t = (s || "").trim();
+  return /^(https?|socks4a?|socks5h?):\/\/[^\s]+$/i.test(t) ? t : null;
+}
+function cleanBrowser(s) {
+  const t = (s || "").trim().toLowerCase();
+  return presets.options.cookieBrowsers.includes(t) ? t : null;
+}
+function networkArgs(i) {
+  const a = [];
+  const browser = cleanBrowser(i.cookiesBrowser), proxy = cleanProxy(i.proxy), speed = cleanSpeed(i.speedLimit);
+  if (browser) a.push("--cookies-from-browser", browser);
+  if (proxy) a.push("--proxy", proxy);
+  if (speed) a.push("-r", speed);
+  return a;
+}
 function downloadArgs(i) {
   const preset = presets.presets.find((p) => p.id === i.preset) || presets.presets.find((p) => p.id === presets.default);
+  const video = preset.kind === "video";
   const a = ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
     "--progress-template", progress.progressTemplate, "--print", progress.donePrint, "--ffmpeg-location", i.ffmpeg];
   if (i.deno) a.push("--js-runtimes", "deno:" + i.deno);
+  a.push(...networkArgs(i));
   if (i.noPlaylist) a.push("--no-playlist");
   a.push("-P", i.folder, "-o", safeTemplate(i.template), "-f", preset.format, ...preset.args);
-  if (i.subtitles === "embed" && preset.kind === "video") a.push("--write-subs", "--write-auto-subs", "--sub-langs", i.subtitleLanguage, "--embed-subs");
-  if (i.subtitles === "srt") a.push("--write-subs", "--write-auto-subs", "--sub-langs", i.subtitleLanguage, "--convert-subs", "srt");
+  if (video) a.push("--merge-output-format", presets.containers.includes(i.container) ? i.container : presets.containers[0]);
+  const subs = ["--write-subs", ...(i.autoSubtitles ? ["--write-auto-subs"] : []), "--sub-langs", cleanLanguages(i.subtitleLanguages)];
+  if (i.subtitles === "embed" && video) a.push(...subs, "--embed-subs");
+  if (i.subtitles === "srt") a.push(...subs, "--convert-subs", "srt");
+  if (i.embedExtras) {
+    a.push("--embed-metadata", "--embed-chapters");
+    if (preset.thumbnail !== false) a.push("--embed-thumbnail");
+  }
+  if (i.sponsorBlock === "mark") a.push("--sponsorblock-mark", "all");
+  if (i.sponsorBlock === "remove") a.push("--sponsorblock-remove", "default");
+  const section = sectionSpec(i.sectionStart, i.sectionEnd);
+  if (section && section !== "invalid") a.push("--download-sections", section, "--force-keyframes-at-cuts");
   a.push("--", i.url);
   return a;
 }
 function infoArgs(i) {
   const a = ["--ignore-config", "--no-warnings", "--encoding", "utf-8", "--dump-single-json", "--flat-playlist"];
   if (i.deno) a.push("--js-runtimes", "deno:" + i.deno);
+  const browser = cleanBrowser(i.cookiesBrowser), proxy = cleanProxy(i.proxy);
+  if (browser) a.push("--cookies-from-browser", browser);
+  if (proxy) a.push("--proxy", proxy);
   if (i.noPlaylist) a.push("--no-playlist");
   a.push("--", i.url);
   return a;
@@ -145,8 +213,12 @@ function parseInfo(j) {
     if (!url) continue;
     entries.push({ id, title: s(e.title) || id, url, duration: n(e.duration) });
   }
+  let maxHeight = null;
+  for (const f of Array.isArray(j.formats) ? j.formats : []) {
+    if (typeof f.height === "number" && f.vcodec !== "none" && (maxHeight === null || f.height > maxHeight)) maxHeight = f.height;
+  }
   return { isPlaylist, id: s(j.id) || "", title: s(j.title) || s(j.id) || "", channel: s(j.channel) || s(j.uploader),
-    duration: n(j.duration), thumbnail: thumb, url: s(j.webpage_url) || s(j.original_url), subtitleLanguages: langs, entries };
+    duration: n(j.duration), thumbnail: thumb, url: s(j.webpage_url) || s(j.original_url), subtitleLanguages: langs, maxHeight, entries };
 }
 
 for (const c of load("shared/tests/progress-cases.json").cases) check(same(parseLine(c.line), c.expect), `progress line ${JSON.stringify(c.line)} → ${JSON.stringify(parseLine(c.line))}`);
@@ -160,6 +232,10 @@ for (const c of load("shared/tests/checksum-cases.json").cases) check(findChecks
 const args = load("shared/tests/argument-cases.json");
 for (const c of args.download) check(same(downloadArgs(c.input), c.expect), `download args: ${c.name}\n  got ${JSON.stringify(downloadArgs(c.input))}`);
 for (const c of args.info) check(same(infoArgs(c.input), c.expect), `info args: ${c.name}`);
+for (const c of args.sections) check(sectionSpec(c.start, c.end) === c.expect, `section ${c.start}–${c.end} → ${sectionSpec(c.start, c.end)}`);
+for (const c of args.subtitleLanguages) check(cleanLanguages(c.input) === c.expect, `languages ${JSON.stringify(c.input)} → ${cleanLanguages(c.input)}`);
+for (const c of args.speedLimits) check(cleanSpeed(c.input) === c.expect, `speed ${JSON.stringify(c.input)} → ${cleanSpeed(c.input)}`);
+for (const c of args.proxies) check(cleanProxy(c.input) === c.expect, `proxy ${JSON.stringify(c.input)} → ${cleanProxy(c.input)}`);
 for (const c of load("shared/tests/info-cases.json").cases) check(same(parseInfo(c.json), c.expect), `info: ${c.name}\n  got ${JSON.stringify(parseInfo(c.json))}`);
 
 if (failures) { console.error(`${failures} check(s) failed`); process.exit(1); }
