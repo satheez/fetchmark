@@ -6,6 +6,9 @@ name: Release
 # - Or push a tag such as v0.1.0.
 # Either way mac/Resources/Info.plist, windows/Directory.Build.props and CHANGELOG.md must already have
 # that version. See "Making a release" in CONTRIBUTING.md.
+#
+# Publishing the draft makes its tag, which starts this workflow once more. It then stops without building,
+# because the files of a published release must stay as they are: Homebrew has their checksum.
 on:
   push:
     tags: ["v*"]
@@ -19,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.check.outputs.tag }}
+      build: ${{ steps.check.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       - name: The tag, both apps and the changelog agree
@@ -26,6 +30,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "::notice::$GITHUB_REF_NAME is already published, so there is nothing to build."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           P=$(python3 -c "import plistlib; print(plistlib.load(open('mac/Resources/Info.plist','rb'))['CFBundleShortVersionString'])")
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             V="$P"
@@ -41,9 +50,11 @@ jobs:
           [ "$V" = "$W" ] || { echo "::error::The version is $V, but windows/Directory.Build.props says $W"; exit 1; }
           grep -q "^## $V" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $V"; exit 1; }
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
 
   mac:
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +80,7 @@ jobs:
 
   windows:
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -123,8 +135,12 @@ jobs:
         run: |
           V="${TAG#v}"
           ls -l dist
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || true)
+          if [ "$DRAFT" = "true" ]; then
             gh release upload "$TAG" dist/* --clobber
+          elif [ "$DRAFT" = "false" ]; then
+            echo "::error::$TAG is already published, so its files were left as they are."
+            exit 1
           else
             # From the Run workflow button the tag doesn't exist yet: it's made on the commit that was built
             gh release create "$TAG" dist/* --draft --target "$GITHUB_SHA" --title "Fetchmark $V" --notes-file notes.md

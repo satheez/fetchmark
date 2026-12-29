@@ -26,6 +26,6 @@ Add the key to both `shared/strings/en.json` and `shared/strings/ta.json`. The s
 1. Put the new version in `mac/Resources/Info.plist` (`CFBundleShortVersionString` and `CFBundleVersion`) and `windows/Directory.Build.props` (`<Version>`).
 2. Add a `## <version>` section at the top of `CHANGELOG.md`.
 3. Commit and push, then either press **Run workflow** on GitHub under **Actions > Release**, or push a tag: `git tag v0.1.0 && git push origin v0.1.0`.
-4. The release is saved as a draft. Read it over under **Releases**, then press **Publish release**.
+4. The release is saved as a draft. Read it over under **Releases**, then press **Publish release**. That makes the tag too, and the files stay exactly as they were in the draft.
 
 The Release workflow checks that the version, the two version numbers and the changelog agree, builds the Mac app (for Apple silicon and Intel) and the Windows app, and adds both zips with their SHA-256 checksums to a GitHub release.
