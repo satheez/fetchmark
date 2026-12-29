@@ -321,6 +321,15 @@ struct EmptyPage<Action: View>: View {
     }
 }
 
+extension View {
+    /// The grey words in an empty text field. The system's own prompt ignores its colour and is too pale to read on white.
+    func prompt(_ words: String, when empty: Bool, alignment: Alignment = .leading) -> some View {
+        background(alignment: alignment) {
+            if empty { Text(words).foregroundStyle(Brand.quietText).lineLimit(1).accessibilityHidden(true) }
+        }
+    }
+}
+
 /// A text field with a thin outline that turns burgundy while you type in it.
 struct OutlinedField: View {
     let prompt: String
@@ -334,18 +343,19 @@ struct OutlinedField: View {
     var body: some View {
         HStack(spacing: 8) {
             if let icon { Image(systemName: icon).font(.system(size: 12, weight: .medium)).foregroundStyle(Brand.quietText).accessibilityHidden(true) }
-            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Brand.quietText))
+            TextField("", text: $text)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
                 .foregroundStyle(Brand.text)
                 .multilineTextAlignment(centered ? .center : .leading)
                 .focused($focused)
+                .prompt(prompt, when: text.isEmpty, alignment: centered ? .center : .leading)
+                .font(.system(size: 13))
                 .accessibilityLabel(label)
         }
         .padding(.horizontal, 10)
         .frame(height: 34)
-        .background(Brand.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+        .background(Brand.field, in: RoundedRectangle(cornerRadius: 8, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .circular)
             .strokeBorder(invalid ? Brand.danger : focused ? Brand.primary : Brand.stroke, lineWidth: focused || invalid ? 1.5 : 1))
     }
 }

@@ -132,11 +132,13 @@ struct HomeView: View {
                 Image(systemName: "link").font(.system(size: 14, weight: .medium)).foregroundStyle(Brand.quietText).accessibilityHidden(true)
             }
             .frame(width: 20)
-            TextField("", text: $session.link, prompt: Text(model.t("home.placeholder")).foregroundStyle(Brand.quietText))
+            TextField("", text: $session.link)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14.5))
                 .foregroundStyle(Brand.text)
                 .focused($linkFocused)
+                .prompt(model.t("home.placeholder"), when: session.link.isEmpty)
+                .font(.system(size: 14.5))
+                .accessibilityLabel(model.t("home.placeholder"))
                 .onSubmit { session.fetch() }
             if linkText.isEmpty {
                 pasteButton.buttonStyle(PrimaryButtonStyle())
@@ -162,8 +164,8 @@ struct HomeView: View {
         .padding(.leading, 14)
         .padding(.trailing, 7)
         .frame(height: 48)
-        .background(Brand.field, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .background(Brand.field, in: RoundedRectangle(cornerRadius: 12, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .circular)
             .strokeBorder(linkFocused ? Brand.primary : Brand.stroke, lineWidth: linkFocused ? 1.5 : 1))
     }
 

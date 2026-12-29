@@ -7,13 +7,13 @@ using Fetchmark.Core;
 namespace Fetchmark;
 
 /// <summary>One entry in a list. <paramref name="Brief"/> is what the closed list shows when that's shorter, like "MP4".</summary>
-public sealed record Choice(string Id, string Label, string? Brief = null)
+public sealed record Choice(string Id, string Label, string? Brief = null) : IChoice
 {
     public string Short => Brief ?? Label;
 }
 
 /// <summary>One line in the quality list: "1080p", "Full HD, 60 fps" and "~245 MB".</summary>
-public sealed class QualityChoice(string id, string title, string note, double titleWidth, string size = "") : Observable
+public sealed class QualityChoice(string id, string title, string note, double titleWidth, string size = "") : Observable, IChoice
 {
     string size = size;
     public string Id { get; } = id;
@@ -263,6 +263,7 @@ public sealed class MainViewModel : Observable
             FillLanguages();
             Thumbnail = value?.Thumbnail;
             KeepPresetInTiles();
+            CommandManager.InvalidateRequerySuggested();   // the Download button
         }
     }
     public string? Thumbnail { get => thumbnail; set { if (Set(ref thumbnail, value)) Raise(nameof(HasThumbnail)); } }
@@ -349,7 +350,7 @@ public sealed class MainViewModel : Observable
         .ToList();
 
     /// <summary>Audio formats have short names; "Best for any player" needs a wider column, and Tamil a wider one still.</summary>
-    double TitleWidth => IsAudioKind ? 56 : L.Language == "ta" ? 168 : 132;
+    double TitleWidth => IsAudioKind ? 56 : L.Language == "ta" ? 196 : 132;
 
     /// <summary>"~245 MB": about what a quality, or the chosen part of it, will take.</summary>
     string SizeFor(Preset p) => Info?.SizeOf(p, SectionStart, SectionEnd) is double b ? "~" + Formatting.Bytes(b) : "";
@@ -930,13 +931,6 @@ public sealed class MainViewModel : Observable
             L.SetLanguage(value);
             FillQualities();
             Raise("");   // every label changes
-            // The lists above are rebuilt with new labels; pick the chosen values again once they are in place
-            System.Windows.Application.Current?.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
-            {
-                foreach (var name in new[] { nameof(SelectedPreset), nameof(Container), nameof(ChosenSubtitles), nameof(ChosenSponsorBlock), nameof(ChosenExtras),
-                    nameof(DefaultPreset), nameof(DefaultContainer), nameof(Subtitles), nameof(SponsorBlock), nameof(CookiesBrowser),
-                    nameof(SpeedLimit), nameof(Language) }) Raise(name);
-            });
             Question = null;   // it is in the old language
             foreach (var i in Queue.Items) Queue.Describe(i);
             RefreshHistory();

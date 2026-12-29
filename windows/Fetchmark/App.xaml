@@ -425,7 +425,6 @@
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
-            <Setter Property="SelectedValuePath" Value="Id" />
             <Setter Property="DisplayMemberPath" Value="Label" />
             <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" />
             <Setter Property="Template">
@@ -478,7 +477,6 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="DisplayMemberPath" Value="Label" />
-            <Setter Property="SelectedValuePath" Value="Id" />
         </Style>
         <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="MinHeight" Value="34" />

@@ -9,9 +9,13 @@ public enum Formatting {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
+    /// "245 MB", "1.2 GB": one decimal only below 10, the same as on Windows.
     public static func bytes(_ value: Double?) -> String {
-        guard let value, value.isFinite, value >= 0 else { return "" }
-        return ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: .file)
+        guard var value, value.isFinite, value >= 0 else { return "" }
+        let units = ["bytes", "KB", "MB", "GB", "TB"]
+        var i = 0
+        while value >= 1000, i < units.count - 1 { value /= 1000; i += 1 }
+        return String(format: i > 0 && value < 10 ? "%.1f" : "%.0f", locale: Locale.current, value) + " " + units[i]
     }
 
     /// The two halves of "255 of 412 MB": the first drops its unit when both have the same one.

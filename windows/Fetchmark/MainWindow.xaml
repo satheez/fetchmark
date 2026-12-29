@@ -26,8 +26,8 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="32" />
-                    <ColumnDefinition Width="330" />
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="290" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <DockPanel Margin="0,0,0,10">
@@ -39,7 +39,7 @@
                         </Border>
                         <TextBlock Text="{Binding QualityTitle}" Style="{StaticResource SectionTitle}" />
                     </DockPanel>
-                    <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding QualityItems}" SelectedValuePath="Id" SelectedValue="{Binding SelectedPreset}"
+                    <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding QualityItems}" local:Pick.Id="{Binding SelectedPreset}"
                              ItemContainerStyle="{StaticResource QualityItem}" ItemTemplate="{StaticResource QualityLine}"
                              AutomationProperties.Name="{Binding QualityTitle}" />
                     <TextBlock Text="{Binding SourceText}" Style="{StaticResource Quiet}" FontSize="13" Margin="14,10,14,0"
@@ -50,7 +50,7 @@
                     <TextBlock Text="{Binding L[home.options]}" Style="{StaticResource SectionTitle}" Margin="0,8,0,8" />
                     <Border Style="{StaticResource RowClip}">
                         <StackPanel Margin="0,0,0,-1">
-                            <ComboBox Style="{StaticResource OptionList}" Tag="{Binding L[home.format]}" ItemsSource="{Binding ContainerChoices}" SelectedValue="{Binding Container}"
+                            <ComboBox Style="{StaticResource OptionList}" Tag="{Binding L[home.format]}" ItemsSource="{Binding ContainerChoices}" local:Pick.Id="{Binding Container}"
                                       Visibility="{Binding SelectedIsAudio, Converter={StaticResource NotVisible}}" />
 
                             <!-- Subtitles: off, in the video or beside it, and the languages -->
@@ -62,8 +62,8 @@
                                        Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
                                     <Border Style="{StaticResource Panel}" Width="300">
                                         <StackPanel>
-                                            <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding SubtitleChoices}" DisplayMemberPath="Label" SelectedValuePath="Id"
-                                                     SelectedValue="{Binding ChosenSubtitles}" ItemContainerStyle="{StaticResource PanelItem}"
+                                            <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding SubtitleChoices}" DisplayMemberPath="Label"
+                                                     local:Pick.Id="{Binding ChosenSubtitles}" ItemContainerStyle="{StaticResource PanelItem}"
                                                      AutomationProperties.Name="{Binding L[home.subtitles]}" />
                                             <StackPanel Visibility="{Binding SubtitlesOn, Converter={StaticResource Visible}}">
                                                 <StackPanel Visibility="{Binding HasSubtitles, Converter={StaticResource Visible}}">
@@ -124,8 +124,8 @@
                                 </Popup>
                             </Grid>
 
-                            <ComboBox Style="{StaticResource OptionList}" Tag="{Binding L[home.sponsorBlock]}" ItemsSource="{Binding SponsorChoices}" SelectedValue="{Binding ChosenSponsorBlock}" />
-                            <ComboBox Style="{StaticResource OptionList}" Tag="{Binding L[home.extras]}" ItemsSource="{Binding ExtrasChoices}" SelectedValue="{Binding ChosenExtras}" />
+                            <ComboBox Style="{StaticResource OptionList}" Tag="{Binding L[home.sponsorBlock]}" ItemsSource="{Binding SponsorChoices}" local:Pick.Id="{Binding ChosenSponsorBlock}" />
+                            <ComboBox Style="{StaticResource OptionList}" Tag="{Binding L[home.extras]}" ItemsSource="{Binding ExtrasChoices}" local:Pick.Id="{Binding ChosenExtras}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -155,7 +155,7 @@
 
     <Grid x:Name="Root" Background="{StaticResource WindowGrey}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="212" />
+            <ColumnDefinition Width="224" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -786,7 +786,7 @@
                                 </Border>
                                 <Border Style="{StaticResource Row}">
                                     <DockPanel>
-                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding Presets}" SelectedValue="{Binding DefaultPreset}"
+                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding Presets}" local:Pick.Id="{Binding DefaultPreset}"
                                                   AutomationProperties.Name="{Binding L[settings.defaultFormat]}" />
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                             <TextBlock Text="{Binding L[settings.defaultFormat]}" TextWrapping="Wrap" />
@@ -804,7 +804,7 @@
                                 </Border>
                                 <Border Style="{StaticResource Row}">
                                     <DockPanel>
-                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding LanguageChoices}" SelectedValue="{Binding Language}"
+                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding LanguageChoices}" local:Pick.Id="{Binding Language}"
                                                   AutomationProperties.Name="{Binding L[settings.language]}" />
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                             <TextBlock Text="{Binding L[settings.language]}" TextWrapping="Wrap" />
@@ -820,7 +820,7 @@
                             <StackPanel Margin="0,0,0,-1">
                                 <Border Style="{StaticResource Row}">
                                     <DockPanel>
-                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding ContainerChoices}" SelectedValue="{Binding DefaultContainer}"
+                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding ContainerChoices}" local:Pick.Id="{Binding DefaultContainer}"
                                                   AutomationProperties.Name="{Binding L[home.container]}" />
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                             <TextBlock Text="{Binding L[home.container]}" TextWrapping="Wrap" />
@@ -829,7 +829,7 @@
                                 </Border>
                                 <Border Style="{StaticResource Row}">
                                     <DockPanel>
-                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding SubtitleChoices}" SelectedValue="{Binding Subtitles}"
+                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding SubtitleChoices}" local:Pick.Id="{Binding Subtitles}"
                                                   AutomationProperties.Name="{Binding L[settings.subtitles]}" />
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                             <TextBlock Text="{Binding L[settings.subtitles]}" TextWrapping="Wrap" />
@@ -855,7 +855,7 @@
                                 </Border>
                                 <Border Style="{StaticResource Row}">
                                     <DockPanel>
-                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding SponsorChoices}" SelectedValue="{Binding SponsorBlock}"
+                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding SponsorChoices}" local:Pick.Id="{Binding SponsorBlock}"
                                                   AutomationProperties.Name="{Binding L[home.sponsorBlock]}" />
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                             <TextBlock Text="{Binding L[home.sponsorBlock]}" TextWrapping="Wrap" />
@@ -879,7 +879,7 @@
                             <StackPanel Margin="0,0,0,-1">
                                 <Border Style="{StaticResource Row}">
                                     <DockPanel>
-                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding CookieChoices}" SelectedValue="{Binding CookiesBrowser}"
+                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding CookieChoices}" local:Pick.Id="{Binding CookiesBrowser}"
                                                   AutomationProperties.Name="{Binding L[settings.cookies]}" />
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                             <TextBlock Text="{Binding L[settings.cookies]}" TextWrapping="Wrap" />
@@ -890,7 +890,7 @@
                                 </Border>
                                 <Border Style="{StaticResource Row}">
                                     <DockPanel>
-                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding SpeedChoices}" SelectedValue="{Binding SpeedLimit}"
+                                        <ComboBox DockPanel.Dock="Right" Style="{StaticResource Picker}" ItemsSource="{Binding SpeedChoices}" local:Pick.Id="{Binding SpeedLimit}"
                                                   AutomationProperties.Name="{Binding L[settings.speedLimit]}" />
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                             <TextBlock Text="{Binding L[settings.speedLimit]}" TextWrapping="Wrap" />
@@ -1019,7 +1019,7 @@
                     </CheckBox>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="{Binding L[notice.continue]}" Command="{Binding AcceptNoticeCommand}" Style="{StaticResource PrimaryButton}" />
-                        <ComboBox Style="{StaticResource Picker}" ItemsSource="{Binding LanguageChoices}" SelectedValue="{Binding Language}" Width="130" HorizontalAlignment="Left"
+                        <ComboBox Style="{StaticResource Picker}" ItemsSource="{Binding LanguageChoices}" local:Pick.Id="{Binding Language}" Width="130" HorizontalAlignment="Left"
                                   AutomationProperties.Name="{Binding L[settings.language]}" />
                     </DockPanel>
                 </StackPanel>

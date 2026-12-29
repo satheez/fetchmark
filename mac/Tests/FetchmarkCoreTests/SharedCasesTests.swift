@@ -226,6 +226,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Formatting.duration(725), "12:05")
         XCTAssertEqual(Formatting.duration(3723), "1:02:03")
         XCTAssertEqual(Formatting.duration(nil), "")
+        XCTAssertEqual([900, 28_700_000, 245_300_000, 1_200_000_000].map { Formatting.bytes($0) }, ["900 bytes", "29 MB", "245 MB", "1.2 GB"])
         let same = Formatting.pair(255_000_000, of: 412_000_000)
         XCTAssertEqual(same.done + " of " + same.total, "255 of 412 MB")
         let mixed = Formatting.pair(456_000_000, of: 1_200_000_000)

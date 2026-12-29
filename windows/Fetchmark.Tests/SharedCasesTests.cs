@@ -232,6 +232,7 @@ public class CoreTests
         Assert.Equal("12:05", Formatting.Duration(725));
         Assert.Equal("1:02:03", Formatting.Duration(3723));
         Assert.Equal("", Formatting.Duration(null));
+        Assert.Equal(["900 bytes", "29 MB", "245 MB", "1.2 GB"], new double[] { 900, 28_700_000, 245_300_000, 1_200_000_000 }.Select(b => Formatting.Bytes(b)));
         Assert.Equal(("255", "412 MB"), Formatting.Pair(255_000_000, 412_000_000));
         Assert.Equal(("456 MB", "1.2 GB"), Formatting.Pair(456_000_000, 1_200_000_000));
     }

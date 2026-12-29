@@ -1,5 +1,7 @@
 using System.Text;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -20,6 +22,7 @@ public static class Screenshots
         {
             window.Width = 1180;
             window.Height = 820;
+            window.IsHitTestVisible = false;   // wherever the pointer is, nothing looks hovered
             model.Language = "en";
             model.Engine.ShowAsReady("2026.12.01");
             model.NoticeChecked = true;
@@ -39,6 +42,13 @@ public static class Screenshots
             Note("✓ windows-fetching.png");
             model.ShowVideo(DemoVideo);
             await Settle(window, 3000);   // the thumbnail comes from the web
+            CheckChoices(window, "a new video");
+            model.IsAudioKind = true;
+            await Settle(window);
+            CheckChoices(window, "audio");
+            model.IsVideoKind = true;
+            await Settle(window);
+            CheckChoices(window, "video again");
 
             foreach (var (page, language, file) in new[]
                      {
@@ -54,6 +64,7 @@ public static class Screenshots
                 await Settle(window);
                 Save(window, Path.Combine(folder, file));
                 Note("✓ " + file);
+                CheckChoices(window, file);
             }
             return 0;
         }
@@ -69,6 +80,26 @@ public static class Screenshots
         window.UpdateLayout();
         await Task.Delay(wait);
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+    }
+
+    /// <summary>Every list and drop-down in view must show its choice, also after its labels were rebuilt,
+    /// and the Download button must be on.</summary>
+    static void CheckChoices(MainWindow window, string when)
+    {
+        void Look(DependencyObject parent)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is UIElement { IsVisible: false }) continue;
+                if (child is Selector { HasItems: true } list && Pick.GetId(list) is { } id && (list.SelectedItem as IChoice)?.Id != id)
+                    throw new InvalidOperationException($"Nothing is chosen in a list ({when}): it should be \"{id}\"");
+                if (child is Button { IsEnabled: false } button && button.Command == App.Model?.DownloadCommand)
+                    throw new InvalidOperationException($"The Download button is off ({when})");
+                Look(child);
+            }
+        }
+        Look(window);
     }
 
     static void Save(MainWindow window, string file)
