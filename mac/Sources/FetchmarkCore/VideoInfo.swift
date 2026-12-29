@@ -34,6 +34,114 @@ public struct QualityLevel: Sendable, Equatable {
     }
 }
 
+/// One file the site offers, with what decides whether yt-dlp picks it.
+public struct SiteFormat: Sendable, Equatable {
+    public let width: Double?, height: Double?, fps: Double?, bitrate: Double?
+    /// "none" when the file has no picture or no sound; nil when the site didn't say.
+    public let vcodec: String?, acodec: String?
+    public let ext: String?
+    public let preference: Double?
+    public let bytes: Double?
+
+    public init(width: Double? = nil, height: Double? = nil, fps: Double? = nil, bitrate: Double? = nil, vcodec: String?, acodec: String?,
+                ext: String? = nil, preference: Double? = nil, bytes: Double? = nil) {
+        self.width = width
+        self.height = height
+        self.fps = fps
+        self.bitrate = bitrate
+        self.vcodec = vcodec
+        self.acodec = acodec
+        self.ext = ext
+        self.preference = preference
+        self.bytes = bytes
+    }
+
+    var hasVideo: Bool { vcodec != "none" }
+    var hasAudio: Bool { acodec != "none" }
+
+    /// The size the site gives, or bitrate × length.
+    func size(duration: Double?) -> Double? {
+        if let bytes { return bytes }
+        guard let bitrate, bitrate > 0, let duration, duration > 0 else { return nil }
+        return bitrate * 125 * duration
+    }
+}
+
+/// Works out what a preset would download, the way yt-dlp chooses, to show its size beforehand.
+/// yt-dlp lists formats worst to best, so among equals the last one wins; a video preset's -S puts
+/// resolution, frame rate and H.264 first. The same cases are in shared/tests/info-cases.json.
+enum SizeEstimator {
+    private static let vcodecs = ["^av0?1", #"^vp0?9\.0?2"#, "^vp0?9", "^([hx]265|he?vc?)", "^([hx]264|avc)", "^vp0?8", "^(mp4v|h263)", "^theora"]
+    private static let acodecs = ["^[af]lac", "^(wav|aiff)", "^opus", "^(vorbis|ogg)", "^aac", "^mp?4a?", "^mp3", "^ac-?4", "^e-?a?c-?3", "^ac-?3", "^dts"]
+    private static let h264 = 4, m4a = 5   // where they are in the lists above
+
+    /// yt-dlp's rank for a codec with "no better than" a limit: the limit is best, then older ones, then newer ones.
+    private static func rank(_ list: [String], _ value: String?, limit: Int) -> Double {
+        let total = list.count + 3   // yt-dlp's lists end with: unknown, missing, none
+        let rank: Int
+        if let v = value?.lowercased() {
+            if v.hasPrefix("none") { rank = 1 }
+            else { rank = list.firstIndex { v.range(of: $0, options: .regularExpression) != nil }.map { total - $0 } ?? 3 }
+        } else { rank = 2 }
+        return Double(rank <= total - limit ? rank : -rank)
+    }
+
+    private static func pick(_ formats: [SiteFormat], height: Int?) -> SiteFormat? {
+        func key(_ f: SiteFormat) -> [Double] {
+            let res = [f.width, f.height].compactMap { $0 }.filter { $0 > 0 }.min() ?? 0
+            return [f.preference ?? -1, height.map { res <= Double($0) } ?? true ? res : -res, f.fps ?? -1,
+                    rank(vcodecs, f.vcodec, limit: h264), rank(acodecs, f.acodec, limit: m4a)]
+        }
+        var best: (SiteFormat, [Double])?
+        for f in formats {
+            let k = key(f)
+            if let (_, b) = best, k.lexicographicallyPrecedes(b) { continue }   // equal: the later one
+            best = (f, k)
+        }
+        return best?.0
+    }
+
+    static func chosen(_ preset: Preset, _ formats: [SiteFormat]) -> [SiteFormat]? {
+        let video = formats.filter(\.hasVideo), audio = formats.filter { !$0.hasVideo && $0.hasAudio }
+        if preset.isAudio {
+            // Only audio that is saved as it is has a size to show; a conversion's size isn't known beforehand.
+            switch preset.id {
+            case "audio-m4a": return audio.last { $0.ext == "m4a" }.map { [$0] }
+            case "audio-opus": return audio.last { $0.acodec == "opus" }.map { [$0] }
+            default: return nil
+            }
+        }
+        let whole = video.filter(\.hasAudio)
+        var a: SiteFormat?, v: SiteFormat?
+        if preset.id == "video-compat" {
+            func avc(_ list: [SiteFormat]) -> SiteFormat? { list.last { $0.vcodec?.hasPrefix("avc1") == true } }
+            if audio.isEmpty {
+                v = avc(whole) ?? whole.last ?? video.last
+            } else {
+                v = avc(video) ?? video.last
+                a = (avc(video) == nil ? nil : audio.last { $0.ext == "m4a" }) ?? audio.last
+            }
+        } else {
+            a = pick(audio, height: preset.height)
+            v = pick(a != nil || whole.isEmpty ? video : whole, height: preset.height)
+        }
+        guard let v else { return nil }
+        // A file that already has sound isn't joined with another.
+        if let a, !v.hasAudio { return [v, a] }
+        return [v]
+    }
+
+    static func size(_ preset: Preset, _ formats: [SiteFormat], duration: Double?) -> Double? {
+        guard let files = chosen(preset, formats) else { return nil }
+        var sum = 0.0
+        for f in files {
+            guard let s = f.size(duration: duration) else { return nil }
+            sum += s
+        }
+        return sum.rounded()
+    }
+}
+
 /// What `yt-dlp --dump-single-json --flat-playlist` says about a link.
 /// The same cases are in shared/tests/info-cases.json.
 public struct VideoInfo: Sendable, Equatable {
@@ -52,10 +160,12 @@ public struct VideoInfo: Sendable, Equatable {
     public let qualities: [QualityLevel]
     /// The best audio bitrate on offer, in kbps.
     public let audioKbps: Int?
+    /// Every file on offer, worst to best, as yt-dlp lists them.
+    public let formats: [SiteFormat]
 
     public init(isPlaylist: Bool, id: String, title: String, channel: String?, duration: Double?, thumbnail: String?,
                 url: String?, subtitleLanguages: [String], maxHeight: Int?, entries: [PlaylistEntry],
-                qualities: [QualityLevel] = [], audioKbps: Int? = nil) {
+                qualities: [QualityLevel] = [], audioKbps: Int? = nil, formats: [SiteFormat] = []) {
         self.isPlaylist = isPlaylist
         self.id = id
         self.title = title
@@ -68,6 +178,18 @@ public struct VideoInfo: Sendable, Equatable {
         self.entries = entries
         self.qualities = qualities
         self.audioKbps = audioKbps
+        self.formats = formats
+    }
+
+    /// About how many bytes a preset would download, or nil when the site doesn't say.
+    /// With a start and end, it is that part's share of the whole.
+    public func size(of preset: Preset, start: String = "", end: String = "") -> Double? {
+        guard !isPlaylist, let whole = SizeEstimator.size(preset, formats, duration: duration) else { return nil }
+        guard case .range = ArgumentBuilder.section(start: start, end: end) else { return whole }
+        guard let duration, duration > 0 else { return nil }
+        let from = min(Double(ArgumentBuilder.parseTime(start) ?? 0), duration)
+        let to = min(ArgumentBuilder.parseTime(end).map(Double.init) ?? duration, duration)
+        return whole * max(0, to - from) / duration
     }
 
     /// The tallest quality by its usual name, like 2160 for 4K.
@@ -119,8 +241,13 @@ public struct VideoInfo: Sendable, Equatable {
         var fpsByTier: [Int: Int] = [:]
         var tiers = Set<Int>()
         var audioKbps: Double?
+        var offered: [SiteFormat] = []
         if let formats = j["formats"] as? [[String: Any]] {
             for f in formats {
+                let given = [num(f["filesize"]), num(f["filesize_approx"])].compactMap { $0 }.first { $0 > 0 }
+                offered.append(SiteFormat(width: num(f["width"]), height: num(f["height"]), fps: num(f["fps"]), bitrate: num(f["tbr"]),
+                                          vcodec: f["vcodec"] as? String, acodec: f["acodec"] as? String, ext: str(f["ext"]),
+                                          preference: num(f["preference"]), bytes: given))
                 let vcodec = f["vcodec"] as? String
                 if vcodec == "none" {
                     if let a = f["acodec"] as? String, a != "none", let abr = num(f["abr"]) { audioKbps = max(audioKbps ?? 0, abr) }
@@ -149,7 +276,8 @@ public struct VideoInfo: Sendable, Equatable {
             maxHeight: maxHeight,
             entries: entries,
             qualities: qualities,
-            audioKbps: audioKbps.map { Int($0.rounded()) }
+            audioKbps: audioKbps.map { Int($0.rounded()) },
+            formats: isPlaylist ? [] : offered
         )
     }
 }

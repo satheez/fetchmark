@@ -25,8 +25,11 @@ struct FetchmarkApp: App {
                 .environmentObject(model)
                 .environmentObject(model.engine)
                 .environmentObject(model.queue)
-                .frame(minWidth: 780, minHeight: 540)
+                .environmentObject(model.icons)
+                .frame(minWidth: 820, minHeight: 540)
         }
+        // The sidebar runs up to the top of the window, under the close button.
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 820)
         .windowResizability(.contentMinSize)
         .commands {

@@ -1,251 +1,241 @@
 import FetchmarkCore
 import SwiftUI
 
-/// Colours from the logo, and small views the pages share.
+/// Fetchmark's colours: burgundy for the main action, slate for anything that waits, on light grey.
+/// The Windows app has the same ones in App.xaml.
 enum Brand {
-    static let violet = Color(red: 91 / 255, green: 33 / 255, blue: 182 / 255)
-    static let pink = Color(red: 219 / 255, green: 39 / 255, blue: 119 / 255)
-    static let orange = Color(red: 249 / 255, green: 115 / 255, blue: 22 / 255)
-    static let gradient = LinearGradient(colors: [violet, pink, orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let primary = hex(0x6B1D2E)
+    static let primaryPressed = hex(0x551623)
+    /// Behind the chosen quality.
+    static let primaryTint = hex(0xEDDCDF)
 
-    /// Two colours picked from a title, so each placeholder picture looks different.
-    static func placeholder(for seed: String) -> LinearGradient {
-        let palettes: [(Color, Color)] = [
-            (violet, pink), (pink, orange), (Color(red: 0.05, green: 0.55, blue: 0.75), Color(red: 0.2, green: 0.8, blue: 0.6)),
-            (Color(red: 0.25, green: 0.3, blue: 0.85), Color(red: 0.55, green: 0.35, blue: 0.95)),
-            (Color(red: 0.95, green: 0.45, blue: 0.3), Color(red: 0.98, green: 0.75, blue: 0.25)),
-        ]
-        let sum = seed.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
-        let (a, b) = palettes[sum % palettes.count]
-        return LinearGradient(colors: [a, b], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let secondary = hex(0x6C7780)
+    static let secondaryText = hex(0x48525A)
+    static let secondaryTint = hex(0xDDE1E5)
+
+    static let window = hex(0xECEDEF)
+    static let sidebar = hex(0xE2E4E7)
+    static let card = hex(0xFBFBFC)
+    /// Inside text fields and buttons.
+    static let field = hex(0xFFFFFF)
+    /// Around cards.
+    static let line = hex(0xD2D5D9)
+    /// Between rows.
+    static let rule = hex(0xE1E3E6)
+    /// Around fields and buttons.
+    static let stroke = hex(0xC3C7CC)
+    /// The empty part of a progress bar.
+    static let track = hex(0xDDE0E3)
+    static let segment = hex(0xE6E8EA)
+
+    static let text = hex(0x1D2023)
+    static let softText = hex(0x474D54)
+    static let quietText = hex(0x565C63)
+    static let danger = hex(0xB3261E)
+
+    private static func hex(_ v: Int) -> Color {
+        Color(red: Double(v >> 16 & 0xFF) / 255, green: Double(v >> 8 & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
 }
 
-/// A frosted rounded panel that follows light and dark mode.
+/// A light panel with a thin outline.
 struct CardBackground: ViewModifier {
-    var padding: CGFloat = 18
-    var radius: CGFloat = 16
-    @Environment(\.colorScheme) private var scheme
+    var padding: CGFloat = 20
 
     func body(content: Content) -> some View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(scheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
-            .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.07), radius: 14, y: 6)
+            .background(Brand.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Brand.line))
+    }
+}
+
+/// The size and margins of a page's content.
+struct PageWidth: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 32)
+            .frame(maxWidth: 1104, alignment: .leading)   // 1040 without the margins
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 extension View {
-    func card(padding: CGFloat = 18, radius: CGFloat = 16) -> some View { modifier(CardBackground(padding: padding, radius: radius)) }
+    func card(padding: CGFloat = 20) -> some View { modifier(CardBackground(padding: padding)) }
+    func pageWidth() -> some View { modifier(PageWidth()) }
 }
 
-/// Soft coloured light behind every page, from the logo's colours.
-struct AmbientBackground: View {
-    @Environment(\.colorScheme) private var scheme
+/// The page's name at its top, with the page's own buttons beside it.
+struct PageHeader<Actions: View>: View {
+    let title: String
+    @ViewBuilder let actions: () -> Actions
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color(nsColor: .windowBackgroundColor)
-                glow(Brand.violet, 560, x: -0.28, y: -0.52, geo.size, light: 0.20, dark: 0.42)
-                glow(Brand.pink, 480, x: 0.18, y: -0.58, geo.size, light: 0.16, dark: 0.32)
-                glow(Brand.orange, 420, x: 0.48, y: -0.30, geo.size, light: 0.11, dark: 0.22)
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 22, weight: .semibold)).foregroundStyle(Brand.text).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            actions()
         }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-    }
-
-    private func glow(_ color: Color, _ size: CGFloat, x: CGFloat, y: CGFloat, _ area: CGSize, light: Double, dark: Double) -> some View {
-        Circle()
-            .fill(color)
-            .frame(width: size, height: size)
-            .blur(radius: 150)
-            .offset(x: area.width * x, y: area.height * y)
-            .opacity(scheme == .dark ? dark : light)
+        .frame(minHeight: 34)
     }
 }
 
-/// The main action: a capsule filled with the logo's gradient.
-struct GradientButtonStyle: ButtonStyle {
-    var height: CGFloat = 38
+/// The heading over a group of choices.
+struct SectionTitle: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Brand.text)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The main action on a page. There is one at a time.
+struct PrimaryButtonStyle: ButtonStyle {
+    var height: CGFloat = 34
 
     func makeBody(configuration: Configuration) -> some View {
-        GradientButtonBody(configuration: configuration, height: height)
+        PrimaryButtonBody(configuration: configuration, height: height)
     }
 
-    private struct GradientButtonBody: View {
+    private struct PrimaryButtonBody: View {
         let configuration: ButtonStyleConfiguration
         let height: CGFloat
         @Environment(\.isEnabled) private var enabled
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 20)
-                .frame(height: height)
-                .background(Capsule().fill(Brand.gradient))
-                .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 1))
-                .shadow(color: Brand.pink.opacity(enabled ? 0.35 : 0), radius: 10, y: 4)
-                .opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : 0.4)
-                .scaleEffect(configuration.isPressed ? 0.98 : 1)
-                .contentShape(Capsule())
-        }
-    }
-}
-
-/// A quiet button: a light capsule that darkens a little on hover.
-struct SoftButtonStyle: ButtonStyle {
-    var height: CGFloat = 38
-
-    func makeBody(configuration: Configuration) -> some View {
-        SoftButtonBody(configuration: configuration, height: height)
-    }
-
-    private struct SoftButtonBody: View {
-        let configuration: ButtonStyleConfiguration
-        let height: CGFloat
         @State private var hover = false
 
+        private var large: Bool { height >= 40 }
+
         var body: some View {
             configuration.label
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 14)
+                .font(.system(size: large ? 15 : 13, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .lineLimit(1)
+                .padding(.horizontal, large ? 24 : 16)
                 .frame(height: height)
-                .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.14 : hover ? 0.1 : 0.06)))
-                .contentShape(Capsule())
+                .background(configuration.isPressed ? Brand.primaryPressed : Brand.primary.opacity(hover ? 0.92 : 1),
+                            in: RoundedRectangle(cornerRadius: large ? 11 : 8, style: .continuous))
+                .opacity(enabled ? 1 : 0.4)
+                .contentShape(Rectangle())
                 .onHover { hover = $0 }
         }
     }
 }
 
-/// A round button with just a symbol, for rows of actions.
-struct IconButtonStyle: ButtonStyle {
-    var tint: Color = .primary
-    var filled = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        IconButtonBody(configuration: configuration, tint: tint, filled: filled)
+/// Every other button.
+struct PlainButton: ButtonStyle {
+    enum Kind {
+        /// White with a thin outline.
+        case outline
+        /// Slate, for carrying on with something that stopped.
+        case resume
+        /// Grey without an outline, inside a white field.
+        case inField
+        /// Just a symbol; grey appears under the pointer.
+        case symbol
     }
 
-    private struct IconButtonBody: View {
+    var kind = Kind.outline
+
+    func makeBody(configuration: Configuration) -> some View {
+        PlainButtonBody(configuration: configuration, kind: kind)
+    }
+
+    private struct PlainButtonBody: View {
         let configuration: ButtonStyleConfiguration
-        let tint: Color
-        let filled: Bool
+        let kind: Kind
+        @Environment(\.isEnabled) private var enabled
         @State private var hover = false
+
+        private var fill: Color {
+            switch kind {
+            case .outline: return configuration.isPressed ? Brand.segment : hover ? Brand.window : Brand.field
+            case .resume: return configuration.isPressed || hover ? Brand.line : Brand.secondaryTint
+            case .inField: return configuration.isPressed || hover ? Brand.sidebar : Brand.window
+            case .symbol: return configuration.isPressed ? Brand.track : hover ? Brand.segment : Color.clear
+            }
+        }
+
+        private var ink: Color {
+            switch kind {
+            case .outline, .inField: return Brand.text
+            case .resume: return Brand.secondaryText
+            case .symbol: return Brand.quietText
+            }
+        }
 
         var body: some View {
             configuration.label
-                .labelStyle(.iconOnly)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(filled ? Color.white : tint)
-                .frame(width: 32, height: 32)
-                .background {
-                    if filled { Circle().fill(Brand.gradient) }
-                    else { Circle().fill(Color.primary.opacity(configuration.isPressed ? 0.16 : hover ? 0.11 : 0.06)) }
-                }
-                .contentShape(Circle())
+                .foregroundStyle(ink)
+                .lineLimit(1)
+                .padding(.horizontal, kind == .symbol ? 0 : 14)
+                .frame(width: kind == .symbol ? 30 : nil, height: kind == .symbol ? 30 : 34)
+                .background(fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(kind == .outline ? Brand.stroke : Color.clear))
+                .opacity(enabled ? 1 : 0.45)
+                .contentShape(Rectangle())
                 .onHover { hover = $0 }
         }
     }
 }
 
-struct PillOption<Value: Hashable>: Identifiable {
+struct Segment<Value: Hashable>: Identifiable {
     let value: Value
     let title: String
-    let icon: String
     var id: Value { value }
 }
 
-/// Two or three choices in a capsule; the chosen one slides under a gradient.
-struct PillPicker<Value: Hashable>: View {
-    let options: [PillOption<Value>]
+/// Two or three choices side by side in a grey track; the chosen one is white.
+struct Segments<Value: Hashable>: View {
+    let options: [Segment<Value>]
     @Binding var selection: Value
-    @Namespace private var ns
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(options) { option in
-                Button {
-                    withAnimation(.snappy(duration: 0.25)) { selection = option.value }
-                } label: {
-                    Label(option.title, systemImage: option.icon)
-                        .font(.system(size: 13, weight: .semibold))
+                let on = option.value == selection
+                Button { selection = option.value } label: {
+                    Text(option.title)
+                        .font(.system(size: 13, weight: on ? .semibold : .medium))
                         .lineLimit(1)
-                        .foregroundStyle(option.value == selection ? Color.white : Color.primary.opacity(0.7))
+                        .foregroundStyle(on ? Brand.text : Brand.softText)
                         .padding(.horizontal, 14)
-                        .frame(height: 30)
-                        .background {
-                            if option.value == selection {
-                                Capsule().fill(Brand.gradient).matchedGeometryEffect(id: "pill", in: ns)
-                            }
-                        }
-                        .contentShape(Capsule())
+                        .frame(height: 28)
+                        .background(on ? Brand.field : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color.primary.opacity(0.07)))
+        .background(Brand.segment, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .fixedSize()
     }
 }
 
-/// A dropdown drawn as a rounded field: a symbol, the chosen value and a chevron.
-struct FieldMenu<Content: View>: View {
-    let icon: String
-    let title: String
-    var width: CGFloat = 220
-    @ViewBuilder let content: () -> Content
-    @State private var hover = false
-
-    var body: some View {
-        Menu {
-            content()
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: icon).foregroundStyle(Brand.pink).frame(width: 16)
-                Text(title).lineLimit(1).truncationMode(.tail).foregroundStyle(.primary)
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
-            }
-            .font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 12)
-            .frame(width: width, height: 36)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(hover ? 0.09 : 0.055)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.09)))
-            .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .onHover { hover = $0 }
-    }
-}
-
-/// A slim progress bar in the logo's colours. With no fraction it shows a moving stripe, unless idle.
-struct GradientProgress: View {
+/// A thin progress bar. With no fraction it shows a moving stripe.
+struct ProgressBar: View {
     var fraction: Double?
-    var busy = true
+    /// Slate when nothing is moving.
+    var stopped = false
     @State private var phase: CGFloat = -0.35
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.08))
+                Rectangle().fill(Brand.track)
                 if let fraction {
-                    Capsule().fill(Brand.gradient)
-                        .frame(width: max(6, geo.size.width * min(max(fraction, 0), 1)))
+                    Rectangle().fill(stopped ? Brand.secondary : Brand.primary)
+                        .frame(width: geo.size.width * min(max(fraction, 0), 1))
                         .animation(.easeOut(duration: 0.3), value: fraction)
-                } else if busy {
-                    Capsule().fill(Brand.gradient)
+                } else if reduceMotion {
+                    Rectangle().fill(Brand.primary.opacity(0.45))
+                } else {
+                    Rectangle().fill(Brand.primary)
                         .frame(width: geo.size.width * 0.35)
                         .offset(x: geo.size.width * phase)
                         .onAppear {
@@ -253,89 +243,38 @@ struct GradientProgress: View {
                         }
                 }
             }
-            .clipShape(Capsule())
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
         }
-        .frame(height: 6)
+        .frame(height: 5)
     }
 }
 
-/// A small heading over a group of controls.
-struct FieldTitle: View {
-    let text: String
-    var body: some View {
-        Text(text.uppercased())
-            .font(.system(size: 10.5, weight: .semibold))
-            .kerning(0.6)
-            .foregroundStyle(.secondary)
-    }
-}
-
-/// A choice shown as a tile: a title, an optional note, and a check when picked.
-struct ChoiceTile: View {
-    let title: String
-    let note: String?
-    let selected: Bool
-    let action: () -> Void
+/// A tile with a symbol, where a site's icon or a picture would go.
+struct SymbolTile: View {
+    let symbol: String
+    var size: CGFloat = 26
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-                    Spacer(minLength: 0)
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(selected ? Brand.pink : Color.secondary.opacity(0.5))
-                }
-                if let note {
-                    Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .frame(minHeight: note == nil ? 40 : 62)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(selected ? Brand.pink.opacity(0.12) : Color.primary.opacity(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(selected ? Brand.pink : Color.primary.opacity(0.1), lineWidth: selected ? 1.5 : 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.46, weight: .medium))
+            .foregroundStyle(Brand.secondaryText)
+            .frame(width: size, height: size)
+            .background(Brand.secondaryTint, in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
-/// A small rounded label.
-struct Pill: View {
-    let text: String
-    var systemImage: String?
-    var tint: Color = .secondary
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let systemImage { Image(systemName: systemImage) }
-            Text(text)
-        }
-        .font(.caption.weight(.medium))
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .foregroundStyle(tint)
-        .background(Capsule().fill(tint.opacity(0.13)))
-    }
-}
-
-/// A video's picture, or a coloured placeholder with a play symbol.
+/// A video's picture with its length, or a grey tile when there is none.
 struct Thumbnail: View {
     let url: String?
-    var seed: String = ""
-    var width: CGFloat = 200
+    var width: CGFloat = 184
     var duration: Double?
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             ZStack {
-                Rectangle().fill(Brand.placeholder(for: seed)).opacity(0.85)
-                Image(systemName: "play.fill").font(.system(size: width / 7)).foregroundStyle(.white.opacity(0.9))
+                Rectangle().fill(Brand.secondaryTint)
+                Image(systemName: "play.fill").font(.system(size: width / 7)).foregroundStyle(Brand.secondary)
                 if let url, let u = URL(string: url) {
                     AsyncImage(url: u) { image in
                         image.resizable().aspectRatio(contentMode: .fill)
@@ -344,18 +283,79 @@ struct Thumbnail: View {
             }
             .frame(width: width, height: width * 9 / 16)
             .clipped()
-            .contentShape(Rectangle())
             if let duration, duration > 0 {
                 Text(Formatting.duration(duration))
-                    .font(.caption2.weight(.semibold)).monospacedDigit()
+                    .font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(Color.white)
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.72)))
-                    .foregroundStyle(.white)
+                    .background(Brand.text, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     .padding(6)
             }
         }
         .frame(width: width, height: width * 9 / 16)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        // A picture filled into a smaller frame would still take clicks outside it.
+        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .allowsHitTesting(false)
+    }
+}
+
+/// What a page shows while it has nothing: one line and, if there is something to do, a button.
+struct EmptyPage<Action: View>: View {
+    let icon: String
+    let text: String
+    @ViewBuilder var action: () -> Action
+
+    var body: some View {
+        VStack(spacing: 14) {
+            SymbolTile(symbol: icon, size: 48)
+            Text(text).font(.system(size: 14)).foregroundStyle(Brand.quietText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 380)
+            action().padding(.top, 2)
+        }
+        .padding(.vertical, 36)
+        .frame(maxWidth: .infinity)
+        .card()
+    }
+}
+
+extension View {
+    /// The grey words in an empty text field. The system's own prompt ignores its colour and is too pale to read on white.
+    func prompt(_ words: String, when empty: Bool, alignment: Alignment = .leading) -> some View {
+        background(alignment: alignment) {
+            if empty { Text(words).foregroundStyle(Brand.quietText).lineLimit(1).accessibilityHidden(true) }
+        }
+    }
+}
+
+/// A text field with a thin outline that turns burgundy while you type in it.
+struct OutlinedField: View {
+    let prompt: String
+    @Binding var text: String
+    var label = ""
+    var invalid = false
+    var centered = false
+    var icon: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon { Image(systemName: icon).font(.system(size: 12, weight: .medium)).foregroundStyle(Brand.quietText).accessibilityHidden(true) }
+            TextField("", text: $text)
+                .textFieldStyle(.plain)
+                .foregroundStyle(Brand.text)
+                .multilineTextAlignment(centered ? .center : .leading)
+                .focused($focused)
+                .prompt(prompt, when: text.isEmpty, alignment: centered ? .center : .leading)
+                .font(.system(size: 13))
+                .accessibilityLabel(label)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+        .background(Brand.field, in: RoundedRectangle(cornerRadius: 8, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .circular)
+            .strokeBorder(invalid ? Brand.danger : focused ? Brand.primary : Brand.stroke, lineWidth: focused || invalid ? 1.5 : 1))
     }
 }

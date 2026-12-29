@@ -35,6 +35,7 @@ public class SharedCasesTests
             switch (expect.GetProperty("type").GetString())
             {
                 case "done": Assert.Equal(new ProgressEvent.Done(S(expect, "path")!), got); break;
+                case "exists": Assert.Equal(new ProgressEvent.Exists(S(expect, "path")!), got); break;
                 case "processing": Assert.IsType<ProgressEvent.Processing>(got); break;
                 default:
                     var want = new ProgressUpdate(S(expect, "status")!, D(expect, "downloaded"), D(expect, "total"),
@@ -143,9 +144,49 @@ public class SharedCasesTests
                     x.GetProperty("fps").ValueKind == JsonValueKind.Number ? x.GetProperty("fps").GetInt32() : null)).ToList();
                 Assert.Equal(want, got.Qualities);
             }
+            if (e.TryGetProperty("sizes", out var sizes))
+            {
+                foreach (var p in files.Presets.Presets)
+                {
+                    var size = p.IsAvailable(got) ? got.SizeOf(p) : null;
+                    Assert.True(size == D(sizes, p.Id), $"{S(c, "name")}: {p.Id} → {size}");
+                }
+            }
             if (e.TryGetProperty("audioKbps", out var k))
                 Assert.Equal(k.ValueKind == JsonValueKind.Number ? k.GetInt32() : null, got.AudioKbps);
         }
+    }
+
+    [Fact]
+    public void Duplicates()
+    {
+        var all = Cases("duplicate-cases.json");
+        foreach (var c in all.GetProperty("sites").EnumerateArray()) Assert.Equal(S(c, "site"), files.Sites.SiteOf(S(c, "url")!)?.Name);
+        foreach (var c in all.GetProperty("videoKeys").EnumerateArray()) Assert.Equal(S(c, "key"), Links.VideoKey(S(c, "url")!));
+        foreach (var c in all.GetProperty("versions").EnumerateArray())
+        {
+            var preset = files.Presets.Find(S(c, "preset")!);
+            var v = DownloadVersion.Of(preset, (int?)D(c, "height"), S(c, "container")!, S(c, "start")!, S(c, "end")!);
+            Assert.Equal(S(c, "version"), v.Text);
+            Assert.Equal(v, DownloadVersion.Read(v.Text));
+            Assert.Equal(S(c, "tag"), v.Tag(preset));
+        }
+        foreach (var c in all.GetProperty("same").EnumerateArray())
+        {
+            JsonElement saved = c.GetProperty("saved"), wanted = c.GetProperty("wanted");
+            var row = new HistoryEntry(0, "", "", S(saved, "preset")!, S(saved, "path")!, DateTimeOffset.Now, "done", S(saved, "version")!);
+            var same = row.SavedVersion(files.Presets).IsSame(DownloadVersion.Read(S(wanted, "version")!)!, row.Format, S(wanted, "preset")!);
+            Assert.True(same == c.GetProperty("same").GetBoolean(), S(c, "name"));
+        }
+        foreach (var c in all.GetProperty("suffixes").EnumerateArray()) Assert.Equal(S(c, "suffix"), FileNames.FreeSuffix(L(c, "names"), S(c, "stem")!, S(c, "tag")!));
+        var builder = new ArgumentBuilder(files.Presets, files.Progress);
+        foreach (var c in all.GetProperty("templates").EnumerateArray()) Assert.Equal(S(c, "expect"), builder.WithSuffix(S(c, "template"), S(c, "suffix")!));
+    }
+
+    [Fact]
+    public void PageIcons()
+    {
+        foreach (var c in Cases("icon-cases.json").GetProperty("cases").EnumerateArray()) Assert.Equal(S(c, "icon"), PageIcon.Find(S(c, "html")!));
     }
 
     [Fact]
@@ -178,8 +219,9 @@ public class CoreTests
     public void OverallProgress()
     {
         Assert.Null(ProgressParser.Overall(0, null, 2));
-        Assert.Equal(0.25, ProgressParser.Overall(0, 0.5, 2));
-        Assert.Equal(0.75, ProgressParser.Overall(1, 0.5, 2));
+        Assert.Equal(0.475, ProgressParser.Overall(0, 0.5, 2)!.Value, 4);
+        Assert.Equal(0.975, ProgressParser.Overall(1, 0.5, 2)!.Value, 4);
+        Assert.Equal(0.5, ProgressParser.Overall(0, 0.5, 1));
         Assert.Equal(1.0, ProgressParser.Overall(3, 1, 2));
     }
 
@@ -190,6 +232,9 @@ public class CoreTests
         Assert.Equal("12:05", Formatting.Duration(725));
         Assert.Equal("1:02:03", Formatting.Duration(3723));
         Assert.Equal("", Formatting.Duration(null));
+        Assert.Equal(["900 bytes", "29 MB", "245 MB", "1.2 GB"], new double[] { 900, 28_700_000, 245_300_000, 1_200_000_000 }.Select(b => Formatting.Bytes(b)));
+        Assert.Equal(("255", "412 MB"), Formatting.Pair(255_000_000, 412_000_000));
+        Assert.Equal(("456 MB", "1.2 GB"), Formatting.Pair(456_000_000, 1_200_000_000));
     }
 
     [Fact]
@@ -205,6 +250,102 @@ public class CoreTests
         var path = Path.Combine(Path.GetTempPath(), "fetchmark-sha-" + Guid.NewGuid());
         File.WriteAllText(path, "abc");
         try { Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Checksums.Sha256(path)); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SizeOfAPart()
+    {
+        var info = new VideoInfo(false, "", "", null, 200, null, null, [], 720, []) { Qualities = [new(720, 30)], Formats = [new("h264", "aac", Height: 720, Bytes: 1000)] };
+        var p = new Preset("video-720", "video", "", "", [], Height: 720);
+        Assert.Equal(1000, info.SizeOf(p));
+        Assert.Equal(250, info.SizeOf(p, "0:50", "1:40"));
+        Assert.Equal(250, info.SizeOf(p, "2:30"));
+        Assert.Equal(1000, info.SizeOf(p, "", "10:00"));
+    }
+
+    [Fact]
+    public void Queue()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"fetchmark-queue-{Guid.NewGuid()}.json");
+        try
+        {
+            var store = new QueueStore(file);
+            Assert.Empty(store.Load());
+            var request = new DownloadRequest("https://youtu.be/x", "video-1080", "/tmp", "%(title)s.%(ext)s")
+                { Suffix = " (2)", Proxy = "http://user:secret@example.com", CookiesBrowser = "firefox" };
+            store.Save([new SavedDownload(request, "தமிழ்", Best: 2160, Fraction: 0.4, Started: true, Replaces: "/tmp/a.mp4")]);
+            Assert.DoesNotContain("secret", File.ReadAllText(file));
+            var back = Assert.Single(store.Load());
+            Assert.Equal("தமிழ்", back.Title);
+            Assert.Equal(request with { Proxy = "", CookiesBrowser = "" }, back.Request);
+            Assert.Equal(0.4, back.Fraction);
+            File.WriteAllText(file, "not json");
+            Assert.Empty(store.Load());
+            store.Save([]);
+            Assert.False(File.Exists(file));
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void Replace()
+    {
+        var dir = Directory.CreateTempSubdirectory("fetchmark-replace-").FullName;
+        try
+        {
+            string Put(string name, string text) { var p = Path.Combine(dir, name); File.WriteAllText(p, text); return p; }
+            string? Text(string name) => File.Exists(Path.Combine(dir, name)) ? File.ReadAllText(Path.Combine(dir, name)) : null;
+
+            // The same type, with subtitles beside it.
+            var old = Put("Clip 1.5.mp4", "old"); Put("Clip 1.5.en.srt", "old subs"); Put("Clip 1.5 extra.mp4", "other");
+            var fresh = Put("Clip 1.5 (2).mp4", "new"); Put("Clip 1.5 (2).en.srt", "new subs");
+            Assert.Equal(old, FileNames.Replace(old, fresh));
+            Assert.Equal("new", Text("Clip 1.5.mp4"));
+            Assert.Equal("new subs", Text("Clip 1.5.en.srt"));
+            Assert.Equal("other", Text("Clip 1.5 extra.mp4"));
+            Assert.Equal(3, Directory.GetFiles(dir).Length);
+
+            // Another type, where a file the user wasn't asked about already has that name.
+            var webm = Put("A.webm", "old"); Put("A.mp4", "not asked about");
+            var end = FileNames.Replace(webm, Put("A (2).mp4", "new"));
+            Assert.Equal("not asked about", Text("A.mp4"));
+            Assert.Null(Text("A.webm"));
+            Assert.Equal("new", File.ReadAllText(end));
+
+            // The old file is already gone.
+            Assert.Equal(Path.Combine(dir, "B.mp4"), FileNames.Replace(Path.Combine(dir, "B.mp4"), Put("B (2).mp4", "new")));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void HistoryKnowsWhatWasSaved()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"fetchmark-saved-{Guid.NewGuid()}.sqlite");
+        try
+        {
+            // A history file from 0.1.0, without the version column, opens and gains it.
+            using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                db.Open();
+                using var cmd = db.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE downloads (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, url TEXT NOT NULL, format TEXT NOT NULL,
+                        path TEXT NOT NULL, date REAL NOT NULL, status TEXT NOT NULL);
+                    INSERT INTO downloads (title, url, format, path, date, status) VALUES ('Old', 'https://youtu.be/x?si=1', 'video-720', '/tmp/old.mp4', 100, 'done');
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+            new HistoryStore(path).Dispose();
+            using var store = new HistoryStore(path);
+            store.Add(new HistoryEntry(0, "New", "https://www.youtube.com/watch?v=x", "video-best", "/tmp/new.mp4", DateTimeOffset.FromUnixTimeSeconds(200), "done", "1080|mp4|"));
+            store.Add(new HistoryEntry(0, "Failed", "https://youtu.be/x", "video-best", "", DateTimeOffset.Now, "failed"));
+            Assert.Equal(["New", "Old"], store.FinishedByVideo()["youtube:x"].Select(e => e.Title));
+            Assert.Equal(["1080|mp4|", ""], store.FinishedByVideo()["youtube:x"].Select(e => e.Version));
+            Assert.Equal("Old", store.FinishedAt("/tmp/old.mp4")?.Title);
+            Assert.Null(store.FinishedAt("/tmp/none.mp4"));
+        }
         finally { File.Delete(path); }
     }
 

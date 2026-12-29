@@ -34,9 +34,20 @@ public sealed record PresetFile(int Version, string Default, List<string> Contai
         Presets.FirstOrDefault(p => p.Id == id) ?? Presets.FirstOrDefault(p => p.Id == Default) ?? Presets[0];
 }
 
-public sealed record SitesSpec(string ListUrl, List<string> Popular);
+/// <summary>One popular site and the addresses it uses, the main one first.</summary>
+public sealed record Site(string Name, List<string> Hosts);
 
-public sealed record ProgressSpec(string ProgressPrefix, string DonePrefix, string ProgressTemplate, string DonePrint,
+public sealed record SitesSpec(string ListUrl, List<Site> Popular)
+{
+    /// <summary>The popular site a link belongs to: one of its addresses, or a subdomain of one.</summary>
+    public Site? SiteOf(string url)
+    {
+        if (Links.Split(url) is not { } link) return null;
+        return Popular.FirstOrDefault(s => s.Hosts.Any(h => link.Host == h || link.Host.EndsWith("." + h, StringComparison.Ordinal)));
+    }
+}
+
+public sealed record ProgressSpec(string ProgressPrefix, string DonePrefix, string ExistsPrefix, string ExistsSuffix, string ProgressTemplate, string DonePrint,
                                   List<string> Postprocessors, string DefaultTemplate);
 
 public sealed record ErrorRule(string Kind, string Message, List<string> Phrases);

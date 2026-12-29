@@ -30,6 +30,40 @@ public enum Links {
         return c.path.hasPrefix("/shorts/") || c.path.hasPrefix("/live/")
     }
 
+    /// A link's host (lower case, no port), path and query parts. No regular expressions: it runs for every video in the history.
+    static func split(_ url: String) -> (host: String, path: String, query: [String])? {
+        guard let colon = url.range(of: "://"), ["http", "https"].contains(url[..<colon.lowerBound].lowercased()) else { return nil }
+        let rest = url[colon.upperBound...].prefix { $0 != "#" }
+        let main = rest.prefix { $0 != "?" }
+        let query = rest.dropFirst(main.count + 1).split(separator: "&").map(String.init)
+        let host = main.prefix { $0 != "/" }
+        var name = host.lowercased()
+        if let port = name.lastIndex(of: ":"), name[name.index(after: port)...].allSatisfy(\.isNumber) { name = String(name[..<port]) }
+        return (name, String(main.dropFirst(host.count)), query)
+    }
+
+    /// Bits of a link that only say where it was shared from.
+    private static let tracking: Set<String> = ["si", "feature", "fbclid", "gclid", "igsh", "igshid", "ref", "ref_src"]
+
+    /// One key per video, however its link is written: youtu.be/x, /shorts/x and watch?v=x&t=30 are the same.
+    /// The same cases are in shared/tests/duplicate-cases.json.
+    public static func videoKey(_ url: String) -> String {
+        guard let u = split(url) else { return url }
+        let prefix = ["www.", "m.", "mobile.", "music."].first { u.host.hasPrefix($0) } ?? ""
+        let host = String(u.host.dropFirst(prefix.count))
+        let parts = u.path.split(separator: "/").map(String.init)
+        if host == "youtu.be", let id = parts.first { return "youtube:" + id }
+        if host == "youtube.com" || host == "youtube-nocookie.com" {
+            if let v = u.query.first(where: { $0.hasPrefix("v=") })?.dropFirst(2), !v.isEmpty { return "youtube:" + v }
+            if parts.count > 1, ["shorts", "live", "embed", "v"].contains(parts[0]) { return "youtube:" + parts[1] }
+        }
+        let query = u.query.filter {
+            let name = ($0.split(separator: "=", omittingEmptySubsequences: false).first ?? "").lowercased()
+            return !name.hasPrefix("utm_") && !tracking.contains(name)
+        }
+        return host + (parts.isEmpty ? "" : "/" + parts.joined(separator: "/")) + (query.isEmpty ? "" : "?" + query.joined(separator: "&"))
+    }
+
     static func matches(_ pattern: String, _ s: String) -> Bool {
         s.range(of: pattern, options: .regularExpression) != nil
     }

@@ -1,5 +1,5 @@
 {
-  "note": "Short versions of what `yt-dlp --dump-single-json --flat-playlist` prints, and what each app must take from them. maxHeight is the tallest video format (storyboards and audio-only formats have vcodec 'none'), or null when yt-dlp lists no formats. qualities lists what the site offers by the usual names (1080p and so on), tallest first, with the best frame rate of each: YouTube's own format_note wins, otherwise the short or long side picks the name, so a 1920x800 film and a 1080x1920 short are both 1080p. audioKbps is the best audio-only bitrate. Apps that don't show these may skip them.",
+  "note": "Short versions of what `yt-dlp --dump-single-json --flat-playlist` prints, and what each app must take from them. maxHeight is the tallest video format (storyboards and audio-only formats have vcodec 'none'), or null when yt-dlp lists no formats. qualities lists what the site offers by the usual names (1080p and so on), tallest first, with the best frame rate of each: YouTube's own format_note wins, otherwise the short or long side picks the name, so a 1920x800 film and a 1080x1920 short are both 1080p. audioKbps is the best audio-only bitrate. sizes is what each preset would download, in bytes: the format yt-dlp would choose, by the size the site gives, or by bitrate and length when it gives none. Presets the video doesn't have, and audio that has to be converted, have no size. Apps that don't show these may skip them.",
   "cases": [
     {
       "name": "single video",
@@ -268,6 +268,273 @@
             "duration": null
           }
         ]
+      }
+    },
+    {
+      "name": "sizes: H.264 and the best frame rate win, 4K goes by bitrate, 1440p isn't there",
+      "json": {
+        "id": "z1",
+        "title": "Sizes",
+        "duration": 635,
+        "webpage_url": "https://www.youtube.com/watch?v=z1",
+        "formats": [
+          {
+            "format_id": "sb0",
+            "vcodec": "none",
+            "acodec": "none",
+            "width": 48,
+            "height": 27,
+            "ext": "mhtml"
+          },
+          {
+            "format_id": "139",
+            "vcodec": "none",
+            "acodec": "mp4a.40.5",
+            "tbr": 49,
+            "ext": "m4a",
+            "filesize": 3900000
+          },
+          {
+            "format_id": "249",
+            "vcodec": "none",
+            "acodec": "opus",
+            "tbr": 50,
+            "ext": "webm",
+            "filesize": 4000000
+          },
+          {
+            "format_id": "140",
+            "vcodec": "none",
+            "acodec": "mp4a.40.2",
+            "tbr": 130,
+            "ext": "m4a",
+            "filesize": 10274000
+          },
+          {
+            "format_id": "251",
+            "vcodec": "none",
+            "acodec": "opus",
+            "tbr": 135,
+            "ext": "webm",
+            "filesize": 10700000
+          },
+          {
+            "format_id": "18",
+            "vcodec": "avc1.42001E",
+            "acodec": "mp4a.40.2",
+            "width": 640,
+            "height": 360,
+            "fps": 30,
+            "tbr": 500,
+            "ext": "mp4",
+            "filesize_approx": 39700000,
+            "format_note": "360p"
+          },
+          {
+            "format_id": "134",
+            "vcodec": "avc1.4d401e",
+            "acodec": "none",
+            "width": 640,
+            "height": 360,
+            "fps": 30,
+            "tbr": 300,
+            "ext": "mp4",
+            "filesize": 23800000,
+            "format_note": "360p"
+          },
+          {
+            "format_id": "243",
+            "vcodec": "vp9",
+            "acodec": "none",
+            "width": 640,
+            "height": 360,
+            "fps": 30,
+            "tbr": 280,
+            "ext": "webm",
+            "filesize": 22000000,
+            "format_note": "360p"
+          },
+          {
+            "format_id": "298",
+            "vcodec": "avc1.4d4020",
+            "acodec": "none",
+            "width": 1280,
+            "height": 720,
+            "fps": 60,
+            "tbr": 1540,
+            "ext": "mp4",
+            "filesize": 122000000,
+            "format_note": "720p60"
+          },
+          {
+            "format_id": "302",
+            "vcodec": "vp9",
+            "acodec": "none",
+            "width": 1280,
+            "height": 720,
+            "fps": 60,
+            "tbr": 1400,
+            "ext": "webm",
+            "filesize": 111000000,
+            "format_note": "720p60"
+          },
+          {
+            "format_id": "137",
+            "vcodec": "avc1.640028",
+            "acodec": "none",
+            "width": 1920,
+            "height": 1080,
+            "fps": 30,
+            "tbr": 2200,
+            "ext": "mp4",
+            "filesize": 174000000,
+            "format_note": "1080p"
+          },
+          {
+            "format_id": "299",
+            "vcodec": "avc1.64002a",
+            "acodec": "none",
+            "width": 1920,
+            "height": 1080,
+            "fps": 60,
+            "tbr": 2970,
+            "ext": "mp4",
+            "filesize": 235726000,
+            "format_note": "1080p60"
+          },
+          {
+            "format_id": "303",
+            "vcodec": "vp9",
+            "acodec": "none",
+            "width": 1920,
+            "height": 1080,
+            "fps": 60,
+            "tbr": 2600,
+            "ext": "webm",
+            "filesize": 206000000,
+            "format_note": "1080p60"
+          },
+          {
+            "format_id": "315",
+            "vcodec": "vp9",
+            "acodec": "none",
+            "width": 3840,
+            "height": 2160,
+            "fps": 60,
+            "tbr": 15000,
+            "ext": "webm",
+            "format_note": "2160p60"
+          },
+          {
+            "format_id": "401",
+            "vcodec": "av01.0.13M.08",
+            "acodec": "none",
+            "width": 3840,
+            "height": 2160,
+            "fps": 60,
+            "tbr": 12000,
+            "ext": "mp4",
+            "filesize": 900000000,
+            "format_note": "2160p60"
+          }
+        ]
+      },
+      "expect": {
+        "isPlaylist": false,
+        "id": "z1",
+        "title": "Sizes",
+        "channel": null,
+        "duration": 635,
+        "thumbnail": null,
+        "url": "https://www.youtube.com/watch?v=z1",
+        "subtitleLanguages": [],
+        "maxHeight": 2160,
+        "entries": [],
+        "qualities": [
+          {
+            "height": 2160,
+            "fps": 60
+          },
+          {
+            "height": 1080,
+            "fps": 60
+          },
+          {
+            "height": 720,
+            "fps": 60
+          },
+          {
+            "height": 360,
+            "fps": 30
+          }
+        ],
+        "audioKbps": null,
+        "sizes": {
+          "video-best": 1200899000,
+          "video-compat": 246000000,
+          "video-2160": 1200899000,
+          "video-1080": 246000000,
+          "video-720": 132274000,
+          "video-360": 39700000,
+          "audio-m4a": 10274000,
+          "audio-opus": 10700000
+        }
+      }
+    },
+    {
+      "name": "sizes: files that already have sound, and one with no size to go by",
+      "json": {
+        "id": "z2",
+        "title": "Whole files",
+        "duration": 100,
+        "webpage_url": "https://example.com/z2",
+        "formats": [
+          {
+            "format_id": "a",
+            "vcodec": "h264",
+            "acodec": "aac",
+            "width": 640,
+            "height": 360,
+            "fps": 25,
+            "tbr": 800,
+            "ext": "mp4"
+          },
+          {
+            "format_id": "b",
+            "vcodec": "h264",
+            "acodec": "aac",
+            "width": 1280,
+            "height": 720,
+            "fps": 25,
+            "ext": "mp4"
+          }
+        ]
+      },
+      "expect": {
+        "isPlaylist": false,
+        "id": "z2",
+        "title": "Whole files",
+        "channel": null,
+        "duration": 100,
+        "thumbnail": null,
+        "url": "https://example.com/z2",
+        "subtitleLanguages": [],
+        "maxHeight": 720,
+        "entries": [],
+        "qualities": [
+          {
+            "height": 720,
+            "fps": 25
+          },
+          {
+            "height": 360,
+            "fps": 25
+          }
+        ],
+        "audioKbps": null,
+        "sizes": {
+          "video-360": 10000000
+        }
       }
     }
   ]

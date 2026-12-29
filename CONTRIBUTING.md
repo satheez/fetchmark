@@ -4,7 +4,7 @@
 
 | Folder | What's in it |
 | --- | --- |
-| `shared/` | What both apps use: formats (`presets.json`), the engine downloads (`engine.json`), error messages (`errors.json`), progress lines (`progress.json`), text in English and Tamil (`strings/`), and test cases (`tests/`) |
+| `shared/` | What both apps use: formats (`presets.json`), the engine downloads (`engine.json`), error messages (`errors.json`), progress lines (`progress.json`), popular sites (`sites.json`), text in English and Tamil (`strings/`), and test cases (`tests/`). `icons.md` says how site icons are loaded; please don't add logos to the repository |
 | `mac/` | The Mac app: Swift and SwiftUI, built with Swift Package Manager |
 | `windows/` | The Windows app: C# and WPF on .NET 10 |
 | `scripts/check-shared.mjs` | Checks `shared/` and runs every test case against a small reference version |

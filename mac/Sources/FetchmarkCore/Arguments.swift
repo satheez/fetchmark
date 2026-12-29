@@ -1,7 +1,7 @@
 import Foundation
 
 /// What to download, where, and how.
-public struct DownloadRequest: Sendable, Equatable {
+public struct DownloadRequest: Codable, Sendable, Equatable {
     public var url: String
     public var presetID: String
     public var folder: String
@@ -18,6 +18,14 @@ public struct DownloadRequest: Sendable, Equatable {
     public var speedLimit: String = ""
     public var proxy: String = ""
     public var noPlaylist: Bool = true
+    /// Added to the file's name for a second copy, like " (720p)". Empty for most downloads.
+    public var suffix: String = ""
+
+    /// A part of a video is fetched in one go by FFmpeg, which can't carry on where it stopped.
+    public var canResume: Bool {
+        if case .range = ArgumentBuilder.section(start: sectionStart, end: sectionEnd) { return false }
+        return true
+    }
 
     public init(url: String, presetID: String, folder: String, template: String) {
         self.url = url
@@ -48,6 +56,13 @@ public struct ArgumentBuilder: Sendable {
     public func safeTemplate(_ template: String) -> String {
         let t = template.trimmingCharacters(in: .whitespacesAndNewlines)
         return (t.isEmpty || t.contains("..")) ? progress.defaultTemplate : t
+    }
+
+    /// Puts an ending before the file type: "%(title)s.%(ext)s" → "%(title)s (2).%(ext)s".
+    public func withSuffix(_ template: String, _ suffix: String) -> String {
+        let t = safeTemplate(template)
+        guard let r = t.range(of: ".%(ext)s", options: .backwards) else { return t + suffix }
+        return String(t[..<r.lowerBound]) + suffix + String(t[r.lowerBound...])
     }
 
     // MARK: Checking what the user typed
@@ -110,7 +125,9 @@ public struct ArgumentBuilder: Sendable {
 
     public func download(_ r: DownloadRequest, ffmpeg: String, deno: String?) -> [String] {
         let preset = presets.preset(id: r.presetID)
-        var a = ["--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
+        // --print would silence yt-dlp, and with it the lines that say it is joining or converting.
+        // Five progress lines a second are plenty; a fast connection would otherwise bring thousands.
+        var a = ["--ignore-config", "--newline", "--no-quiet", "--progress", "--progress-delta", "0.2", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
                  "--progress-template", progress.progressTemplate,
                  "--print", progress.donePrint,
                  "--ffmpeg-location", ffmpeg]
@@ -119,7 +136,7 @@ public struct ArgumentBuilder: Sendable {
         if let p = Self.cleanProxy(r.proxy) { a += ["--proxy", p] }
         if let s = Self.cleanSpeed(r.speedLimit) { a += ["-r", s] }
         if r.noPlaylist { a.append("--no-playlist") }
-        a += ["-P", r.folder, "-o", safeTemplate(r.template), "-f", preset.format]
+        a += ["-P", r.folder, "-o", withSuffix(r.template, r.suffix), "-f", preset.format]
         a += preset.args
         if !preset.isAudio {
             // A site may offer one file that needs no merging, so MKV is also asked for by remuxing (it holds any codec).

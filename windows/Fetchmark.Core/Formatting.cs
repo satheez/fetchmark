@@ -22,6 +22,14 @@ public static class Formatting
         return i == 0 ? $"{v:0} {units[0]}" : v.ToString(v < 10 ? "0.0" : "0", CultureInfo.CurrentCulture) + " " + units[i];
     }
 
+    /// <summary>The two halves of "255 of 412 MB": the first drops its unit when both have the same one.</summary>
+    public static (string Done, string Total) Pair(double done, double total)
+    {
+        string first = Bytes(done), second = Bytes(total);
+        var space = first.LastIndexOf(' ');
+        return space > 0 && second.EndsWith(first[space..], StringComparison.Ordinal) ? (first[..space], second) : (first, second);
+    }
+
     public static string Speed(double? bytesPerSecond)
     {
         var b = Bytes(bytesPerSecond);

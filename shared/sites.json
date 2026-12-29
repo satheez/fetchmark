@@ -1,6 +1,23 @@
 {
-  "version": 1,
-  "note": "Shown on the Download page. yt-dlp supports over 1,000 sites; this is a short list of popular ones that worked when written. The full list changes often, so the apps link to it.",
+  "version": 2,
+  "note": "Shown on the Download page. yt-dlp supports over 1,000 sites; this is a short list of popular ones that worked when written. The full list changes often, so the apps link to it. 'hosts' are the addresses a site uses, the main one first: a link to any of them (or a subdomain) belongs to that site, and its icon comes from the main one. No site's logo is kept in this repository: the apps load each site's own icon from the site, the way a browser does. See icons.md.",
   "listUrl": "https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md",
-  "popular": ["YouTube", "Vimeo", "TikTok", "Instagram", "X (Twitter)", "Facebook", "Reddit", "Twitch", "SoundCloud", "Bandcamp", "Dailymotion", "Bilibili", "Rumble", "Bluesky", "Internet Archive", "TED"]
+  "popular": [
+    { "name": "YouTube", "hosts": ["youtube.com", "youtu.be", "youtube-nocookie.com"] },
+    { "name": "Vimeo", "hosts": ["vimeo.com"] },
+    { "name": "TikTok", "hosts": ["tiktok.com"] },
+    { "name": "Instagram", "hosts": ["instagram.com"] },
+    { "name": "X (Twitter)", "hosts": ["x.com", "twitter.com"] },
+    { "name": "Facebook", "hosts": ["facebook.com", "fb.watch"] },
+    { "name": "Reddit", "hosts": ["reddit.com", "redd.it"] },
+    { "name": "Twitch", "hosts": ["twitch.tv"] },
+    { "name": "SoundCloud", "hosts": ["soundcloud.com"] },
+    { "name": "Bandcamp", "hosts": ["bandcamp.com"] },
+    { "name": "Dailymotion", "hosts": ["dailymotion.com", "dai.ly"] },
+    { "name": "Bilibili", "hosts": ["bilibili.com", "b23.tv"] },
+    { "name": "Rumble", "hosts": ["rumble.com"] },
+    { "name": "Bluesky", "hosts": ["bsky.app"] },
+    { "name": "Internet Archive", "hosts": ["archive.org"] },
+    { "name": "TED", "hosts": ["ted.com"] }
+  ]
 }

@@ -9,6 +9,8 @@ public abstract record ProgressEvent
 {
     public sealed record Progress(ProgressUpdate Update) : ProgressEvent;
     public sealed record Processing : ProgressEvent;
+    /// <summary>yt-dlp found this file already there, so it didn't download it.</summary>
+    public sealed record Exists(string Path) : ProgressEvent;
     public sealed record Done(string Path) : ProgressEvent;
 }
 
@@ -32,6 +34,11 @@ public sealed class ProgressParser(ProgressSpec spec)
             double? fraction = downloaded is { } d && total is { } t && t > 0 ? Math.Min(1, d / t) : null;
             return new ProgressEvent.Progress(new ProgressUpdate(parts[1], downloaded, total, Number(parts[5]), Number(parts[6]), fraction));
         }
+        if (line.StartsWith(spec.ExistsPrefix, StringComparison.Ordinal) && line.EndsWith(spec.ExistsSuffix, StringComparison.Ordinal))
+        {
+            var length = line.Length - spec.ExistsPrefix.Length - spec.ExistsSuffix.Length;
+            return length > 0 ? new ProgressEvent.Exists(line.Substring(spec.ExistsPrefix.Length, length)) : null;
+        }
         if (line.StartsWith('['))
         {
             var end = line.IndexOf(']');
@@ -48,7 +55,9 @@ public sealed class ProgressParser(ProgressSpec spec)
     {
         if (expectedParts <= 0) return null;
         if (finishedParts == 0 && current == null) return null;
-        return Math.Min(1, (finishedParts + (current ?? 0)) / expectedParts);
+        if (expectedParts == 1 || finishedParts >= expectedParts) return Math.Min(1, finishedParts + (current ?? 0));
+        // The picture is nearly all of a video, and it comes first.
+        return finishedParts == 0 ? 0.95 * (current ?? 0) : 0.95 + 0.05 * (current ?? 0);
     }
 }
 

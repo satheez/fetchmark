@@ -6,201 +6,178 @@ struct DownloadsView: View {
     @EnvironmentObject var queue: DownloadQueue
 
     var body: some View {
-        Group {
-            if queue.items.isEmpty {
-                EmptyPage(icon: "arrow.down", title: model.t("downloads.title"), text: model.t("downloads.empty")) {
-                    Button { model.page = .download } label: { Label(model.t("downloads.newDownload"), systemImage: "plus") }
-                        .buttonStyle(GradientButtonStyle())
+        VStack(spacing: 20) {
+            PageHeader(title: model.t("downloads.title")) {
+                if !queue.items.isEmpty {
+                    Button(model.t("downloads.pauseAll")) { queue.pauseAll() }.disabled(!queue.canPauseAny)
+                    Button(model.t("downloads.resumeAll")) { queue.resumeAll() }.disabled(!queue.canResumeAny)
+                    Button(model.t("downloads.clearFinished")) { queue.clearFinished() }.disabled(!queue.items.contains { $0.isFinished })
                 }
+            }
+            .buttonStyle(PlainButton())
+            .pageWidth()
+            if queue.items.isEmpty {
+                EmptyPage(icon: "arrow.down.to.line", text: model.t("downloads.empty")) {
+                    Button(model.t("downloads.newDownload")) { model.page = .download }.buttonStyle(PrimaryButtonStyle())
+                }
+                .pageWidth()
+                Spacer(minLength: 0)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        stats
-                        LazyVStack(spacing: 12) {
-                            ForEach(queue.items) { item in
-                                DownloadRow(item: item).card(padding: 14)
-                            }
+                    LazyVStack(spacing: 0) {
+                        ForEach(queue.items) { item in
+                            DownloadRow(item: item)
+                                .overlay(alignment: .top) { if item.id != queue.items.first?.id { Rectangle().fill(Brand.rule).frame(height: 1) } }
                         }
                     }
-                    .padding(.horizontal, 32)
-                    .padding(.vertical, 20)
-                    .frame(maxWidth: 920)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 20)
+                    .card(padding: 0)
+                    .pageWidth()
+                    .padding(.bottom, 24)
                 }
-                .scrollContentBackground(.hidden)
             }
         }
-        .toolbar {
-            ToolbarItem {
-                Button(model.t("downloads.clearFinished"), systemImage: "checkmark.circle.badge.xmark") { queue.clearFinished() }
-                    .disabled(!queue.items.contains { $0.isFinished })
-                    .help(model.t("downloads.clearFinished"))
-            }
-        }
-    }
-
-    /// Three numbers at the top: running, waiting and done.
-    private var stats: some View {
-        HStack(spacing: 12) {
-            stat(queue.items.filter(\.isActive).count, "downloads.downloading", "arrow.down.circle.fill", Brand.pink)
-            stat(queue.items.filter { $0.state == .queued }.count, "downloads.queued", "hourglass", Brand.violet)
-            stat(queue.items.filter { $0.state == .done }.count, "downloads.done", "checkmark.circle.fill", .green)
-        }
-    }
-
-    private func stat(_ count: Int, _ key: String, _ icon: String, _ tint: Color) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(0.14)))
-            VStack(alignment: .leading, spacing: 0) {
-                Text("\(count)").font(.system(size: 22, weight: .bold, design: .rounded)).monospacedDigit()
-                Text(model.t(key).replacingOccurrences(of: "…", with: "")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .card(padding: 12, radius: 14)
+        .padding(.top, 8)
     }
 }
 
-/// A big symbol in the logo's gradient, a title, a line of text and an optional button.
-struct EmptyPage<Action: View>: View {
-    let icon: String
-    let title: String
-    let text: String
-    @ViewBuilder var action: () -> Action
-
-    var body: some View {
-        VStack(spacing: 14) {
-            ZStack {
-                Circle().fill(Brand.gradient).frame(width: 84, height: 84)
-                    .shadow(color: Brand.pink.opacity(0.35), radius: 18, y: 8)
-                Image(systemName: icon).font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
-            }
-            .padding(.bottom, 6)
-            Text(title).font(.system(size: 22, weight: .bold, design: .rounded))
-            Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 380)
-            action().padding(.top, 6)
-        }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
+/// One download: the site it comes from, how it's doing, and what can be done about it, in words.
 struct DownloadRow: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: EngineManager
     @ObservedObject var item: DownloadItem
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            ZStack(alignment: .bottomLeading) {
-                Thumbnail(url: item.thumbnail, seed: item.title, width: 136)
-                Image(systemName: item.preset.isAudio ? "music.note" : "film")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(5)
-                    .background(Circle().fill(.black.opacity(0.55)))
-                    .padding(6)
-            }
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 10) {
-                    Text(item.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    Spacer(minLength: 8)
-                    stateLabel
+        HStack(spacing: 16) {
+            SiteIcon(url: item.request.url, size: 26) { SymbolTile(symbol: item.preset.isAudio ? "music.note" : "film") }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(item.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Brand.text).lineLimit(1)
+                    Spacer(minLength: 0)
+                    stateLabel.fixedSize()
                 }
-                Text(summary).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                progress
-                Text(item.error ?? (item.detail.isEmpty ? " " : item.detail))
-                    .font(.caption)
-                    .foregroundStyle(item.error == nil ? Color.secondary : Color.red)
-                    .monospacedDigit()
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                bar
+                Text(meta).font(.system(size: 13)).monospacedDigit().foregroundStyle(Brand.quietText)
+                    .lineLimit(1).truncationMode(.tail)
+                if let note {
+                    Text(note).font(.system(size: 13))
+                        .foregroundStyle(item.state == .failed && !item.isInterrupted ? Brand.danger : Brand.quietText)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 77, alignment: .leading)
-            buttons.frame(width: 116, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) { buttons }.frame(minWidth: 186, alignment: .trailing)
+        }
+        .padding(.vertical, 16)
+        .contextMenu {
+            if let path = item.filePath, item.state == .done || item.state == .exists {
+                Button(model.t("downloads.open")) { model.open(path) }
+                Button(model.t("downloads.showInFinder")) { model.reveal(path) }
+            }
+            if item.isFinished { Button(model.t("downloads.remove")) { model.queue.remove(item) } }
         }
     }
 
-    /// The same height on every row, so the rows line up whatever their state.
-    @ViewBuilder private var progress: some View {
+    /// Burgundy while it moves, slate when it has stopped.
+    @ViewBuilder private var bar: some View {
         switch item.state {
-        case .downloading: GradientProgress(fraction: item.fraction ?? 0)
-        case .starting, .processing: GradientProgress(fraction: nil)
-        case .queued: GradientProgress(fraction: nil, busy: false)
-        case .done: GradientProgress(fraction: 1)
-        default: Color.clear.frame(height: 6)
+        case .starting, .processing: ProgressBar(fraction: nil)
+        case .downloading: ProgressBar(fraction: item.fraction ?? 0)
+        case .queued, .paused, .failed:
+            if let fraction = item.fraction { ProgressBar(fraction: fraction, stopped: true) }
+        default: EmptyView()
         }
     }
 
-    /// "1080p · 10:35 · 245 MB · MKV · Subtitles · 1:30–2:00".
-    private var summary: String {
+    private var percent: String? { item.fraction.map { "\(Int($0 * 100))%" } }
+
+    @ViewBuilder private var stateLabel: some View {
+        switch item.state {
+        case .queued: label(model.t("downloads.queued"), Brand.quietText)
+        case .starting: label(model.t("downloads.starting"), Brand.primary)
+        case .downloading: label(percent ?? model.t("downloads.downloading"), Brand.primary)
+        case .processing: label(model.t("downloads.processing"), Brand.primary)
+        case .paused, .failed:
+            if item.isInterrupted, let percent { label(model.t("downloads.interruptedAt", ["percent": percent]), Brand.secondaryText) }
+            else if item.state == .failed { label(model.t("downloads.failed"), Brand.danger, "exclamationmark.triangle.fill") }
+            else { label(percent.map { model.t("downloads.pausedAt", ["percent": $0]) } ?? model.t("downloads.paused"), Brand.secondaryText) }
+        case .exists: label(model.t("downloads.exists"), Brand.secondaryText)
+        case .done: label(model.t("downloads.done"), Brand.quietText)
+        case .cancelled: label(model.t("downloads.cancelled"), Brand.quietText)
+        }
+    }
+
+    private func label(_ text: String, _ color: Color, _ symbol: String? = nil) -> some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 11)).accessibilityHidden(true) }
+            Text(text).monospacedDigit()
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(color)
+    }
+
+    /// "1080p · 255 of 412 MB · 4.2 MB/s · 0:41 left", or "M4A · 30:30 · 28.7 MB" once it isn't moving.
+    private var meta: String {
         let r = item.request
-        var bits = [model.presetLabel(item.preset.id)]
-        let length = Formatting.duration(item.duration)
-        if !length.isEmpty { bits.append(length) }
-        let size = Formatting.bytes(item.size)
-        if !size.isEmpty { bits.append((item.state == .done ? "" : "~") + size) }
+        var bits = [model.t(item.preset.label)]
         if !item.preset.isAudio && r.container != "mp4" { bits.append(r.container.uppercased()) }
         if r.subtitles != "off" { bits.append(model.t("home.subtitles") + " " + r.subtitleLanguages) }
         if case .range = ArgumentBuilder.section(start: r.sectionStart, end: r.sectionEnd) {
             bits.append((r.sectionStart.isEmpty ? "0:00" : r.sectionStart) + "–" + (r.sectionEnd.isEmpty ? "…" : r.sectionEnd))
         }
+        if [.downloading, .paused, .failed].contains(item.state), let have = item.downloaded, have > 0 {
+            if let total = item.size, total >= have {
+                let p = Formatting.pair(have, of: total)
+                bits.append(model.t("downloads.sizeOf", ["done": p.done, "total": p.total]))
+            } else {
+                bits.append(Formatting.bytes(have))
+            }
+            if item.state == .downloading && !item.detail.isEmpty { bits.append(item.detail) }
+        } else {
+            let length = Formatting.duration(item.duration), size = Formatting.bytes(item.size)
+            if !length.isEmpty { bits.append(length) }
+            if !size.isEmpty { bits.append((item.state == .done ? "" : "~") + size) }
+        }
         return bits.joined(separator: " · ")
     }
 
-    @ViewBuilder private var stateLabel: some View {
-        switch item.state {
-        case .queued: Pill(text: model.t("downloads.queued"), systemImage: "hourglass")
-        case .starting: Pill(text: model.t("downloads.starting"), systemImage: "hourglass", tint: Brand.violet)
-        case .downloading:
-            Pill(text: model.t("downloads.downloading") + (item.fraction.map { " \(Int($0 * 100))%" } ?? ""),
-                 systemImage: "arrow.down", tint: Brand.pink)
-        case .processing: Pill(text: model.t("downloads.processing"), systemImage: "gearshape.2", tint: Brand.violet)
-        case .done: Pill(text: model.t("downloads.done"), systemImage: "checkmark.circle.fill", tint: .green)
-        case .failed: Pill(text: model.t("downloads.failed"), systemImage: "xmark.octagon.fill", tint: .red)
-        case .cancelled: Pill(text: model.t("downloads.cancelled"), systemImage: "xmark.circle")
-        }
+    /// What went wrong, or what there is to decide.
+    private var note: String? {
+        if let error = item.error { return error }
+        if item.state == .exists, let path = item.filePath { return model.t("downloads.existsText", ["file": (path as NSString).lastPathComponent]) }
+        return item.state == .paused && !item.detail.isEmpty ? item.detail : nil
     }
 
     @ViewBuilder private var buttons: some View {
-        HStack(spacing: 8) {
-            if item.state == .done, let path = item.filePath {
-                Button(model.t("downloads.showInFinder"), systemImage: "folder") { model.reveal(path) }
-                    .buttonStyle(IconButtonStyle())
-                    .help(model.t("downloads.showInFinder"))
-                Button(model.t("downloads.open"), systemImage: "play.fill") { model.open(path) }
-                    .buttonStyle(IconButtonStyle(filled: true))
-                    .help(model.t("downloads.open"))
-            }
-            if item.state == .failed && item.errorKind == "engineOutdated" {
-                Button(model.t("settings.update"), systemImage: "arrow.down.app") {
-                    Task { await engine.install(update: true); model.queue.retry(item) }
-                }
-                .buttonStyle(IconButtonStyle(tint: Brand.pink))
-                .help(model.t("settings.update"))
-                .disabled(engine.isWorking)
-            }
-            if item.state == .failed || item.state == .cancelled {
-                Button(model.t("downloads.retry"), systemImage: "arrow.clockwise") { model.queue.retry(item) }
-                    .buttonStyle(IconButtonStyle(filled: true))
-                    .help(model.t("downloads.retry"))
-            }
-            if item.isActive || item.state == .queued {
-                Button(model.t("downloads.cancel"), systemImage: "xmark") { model.queue.cancel(item) }
-                    .buttonStyle(IconButtonStyle())
-                    .help(model.t("downloads.cancel"))
-            }
-            if item.isFinished {
-                Button(model.t("downloads.remove"), systemImage: "trash") {
-                    withAnimation(.snappy(duration: 0.25)) { model.queue.remove(item) }
-                }
-                .buttonStyle(IconButtonStyle(tint: .secondary))
-                .help(model.t("downloads.removeHelp"))
-            }
+        if item.state == .done, let path = item.filePath {
+            plain("downloads.show", help: "downloads.showInFinder") { model.reveal(path) }
+            plain("downloads.open") { model.open(path) }
         }
+        if item.state == .exists {
+            plain("downloads.replace") { model.queue.replaceExisting(item) }
+            plain("downloads.keepBoth") { model.queue.keepBoth(item) }
+        }
+        if item.state == .failed && item.errorKind == "engineOutdated" {
+            plain("settings.update") { Task { await engine.install(update: true); model.queue.resume(item) } }
+                .disabled(engine.isWorking)
+        }
+        if item.canPause { plain("downloads.pause") { model.queue.pause(item) } }
+        if item.canResume {
+            plain(item.carriesOn ? "downloads.resume" : "downloads.retry", kind: .resume) { model.queue.resume(item) }
+        }
+        if item.isActive || item.state == .queued || item.state == .paused { plain("downloads.cancel") { model.queue.cancel(item) } }
+        if item.isFinished {
+            Button(model.t("downloads.remove"), systemImage: "xmark") { model.queue.remove(item) }
+                .labelStyle(.iconOnly)
+                .buttonStyle(PlainButton(kind: .symbol))
+                .help(model.t("downloads.removeHelp"))
+        }
+    }
+
+    private func plain(_ key: String, help: String? = nil, kind: PlainButton.Kind = .outline, action: @escaping @MainActor () -> Void) -> some View {
+        Button(model.t(key), action: action)
+            .buttonStyle(PlainButton(kind: kind))
+            .help(model.t(help ?? key))
     }
 }

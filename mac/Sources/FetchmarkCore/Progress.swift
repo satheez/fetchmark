@@ -12,6 +12,8 @@ public struct ProgressUpdate: Equatable, Sendable {
 public enum ProgressEvent: Equatable, Sendable {
     case progress(ProgressUpdate)
     case processing
+    /// yt-dlp found this file already there, so it didn't download it.
+    case exists(path: String)
     case done(path: String)
 }
 
@@ -37,6 +39,10 @@ public struct ProgressParser: Sendable {
             return .progress(ProgressUpdate(status: parts[1], downloaded: downloaded, total: total,
                                             speed: Self.number(parts[5]), eta: Self.number(parts[6]), fraction: fraction))
         }
+        if line.hasPrefix(spec.existsPrefix), line.hasSuffix(spec.existsSuffix) {
+            let path = String(line.dropFirst(spec.existsPrefix.count).dropLast(spec.existsSuffix.count))
+            return path.isEmpty ? nil : .exists(path: path)
+        }
         if line.hasPrefix("["), let end = line.firstIndex(of: "]") {
             let name = String(line[line.index(after: line.startIndex)..<end])
             if spec.postprocessors.contains(name) { return .processing }
@@ -53,7 +59,9 @@ public struct ProgressParser: Sendable {
     public static func overall(finishedParts: Int, current: Double?, expectedParts: Int) -> Double? {
         guard expectedParts > 0 else { return nil }
         if finishedParts == 0 && current == nil { return nil }
-        return min(1, (Double(finishedParts) + (current ?? 0)) / Double(expectedParts))
+        if expectedParts == 1 || finishedParts >= expectedParts { return min(1, Double(finishedParts) + (current ?? 0)) }
+        // The picture is nearly all of a video, and it comes first.
+        return finishedParts == 0 ? 0.95 * (current ?? 0) : 0.95 + 0.05 * (current ?? 0)
     }
 }
 
