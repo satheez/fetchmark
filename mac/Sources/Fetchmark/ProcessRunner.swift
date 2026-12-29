@@ -66,13 +66,26 @@ final class ProcessRunner {
         try process.run()
     }
 
+    /// Stops the program the way Ctrl-C does. yt-dlp then stops its own ffmpeg and keeps what it has so far
+    /// (the .part files), so the same download can carry on later. If it hangs, it is stopped harder.
     func cancel() {
         cancelled = true
-        if process.isRunning { process.terminate() }
-        // yt-dlp's own child (ffmpeg) is stopped by yt-dlp; if it hangs, stop it harder.
+        guard process.isRunning else { return }
+        process.interrupt()
         let pid = process.processIdentifier
-        DispatchQueue.global().asyncAfter(deadline: .now() + 3) { [weak self] in
-            if self?.process.isRunning == true { kill(pid, SIGKILL) }
+        // These hold on to the runner, so the program is seen off even when its download has left the list.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3) { [self] in
+            if process.isRunning { process.terminate() }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 6) { [self] in
+            guard process.isRunning else { return }
+            // yt-dlp is a small launcher with the real program as its child, and SIGKILL isn't passed on.
+            let children = Process()
+            children.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+            children.arguments = ["-KILL", "-P", "\(pid)"]
+            try? children.run()
+            children.waitUntilExit()
+            kill(pid, SIGKILL)
         }
     }
 

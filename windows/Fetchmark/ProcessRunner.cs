@@ -12,6 +12,8 @@ public sealed class ProcessRunner
 
     public Action<string>? OnOutputLine { get; init; }
     public Action<string>? OnErrorLine { get; init; }
+    /// <summary>True once Cancel was called: the program was stopped on purpose.</summary>
+    public bool Cancelled { get; private set; }
     public string Output { get { lock (output) return output.ToString(); } }
     public string Error { get { lock (error) return error.ToString(); } }
 
@@ -59,8 +61,10 @@ public sealed class ProcessRunner
         return exited.Task;
     }
 
+    /// <summary>Stops the program and the ones it started. What yt-dlp has so far stays in its .part files, so the same download can carry on later.</summary>
     public void Cancel()
     {
+        Cancelled = true;
         try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
         catch (Exception) { /* it already stopped */ }
     }

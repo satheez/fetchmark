@@ -27,10 +27,9 @@ public sealed class EmptyToCollapsedConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
-/// <summary>Small headings like QUALITY are written in capitals.</summary>
-public sealed class UpperConverter : IValueConverter
+/// <summary>True for false. A line whose panel is open ignores clicks, so the click that closes the panel doesn't open it again.</summary>
+public sealed class NotConverter : IValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value?.ToString()?.ToUpper(culture) ?? "";
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }

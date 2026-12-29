@@ -14,6 +14,13 @@ public enum Formatting {
         return ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: .file)
     }
 
+    /// The two halves of "255 of 412 MB": the first drops its unit when both have the same one.
+    public static func pair(_ done: Double, of total: Double) -> (done: String, total: String) {
+        let first = bytes(done).split(whereSeparator: \.isWhitespace), second = bytes(total)
+        guard first.count == 2, let unit = second.split(whereSeparator: \.isWhitespace).last, unit == first[1] else { return (bytes(done), second) }
+        return (String(first[0]), second)
+    }
+
     public static func speed(_ bytesPerSecond: Double?) -> String {
         let b = bytes(bytesPerSecond)
         return b.isEmpty ? "" : b + "/s"

@@ -43,16 +43,30 @@ public struct PresetFile: Codable, Sendable {
     }
 }
 
+/// One popular site and the addresses it uses, the main one first.
+public struct Site: Codable, Hashable, Sendable {
+    public let name: String
+    public let hosts: [String]
+}
+
 /// shared/sites.json
 public struct SitesSpec: Codable, Sendable {
     public let listUrl: String
-    public let popular: [String]
+    public let popular: [Site]
+
+    /// The popular site a link belongs to: one of its addresses, or a subdomain of one.
+    public func site(of url: String) -> Site? {
+        guard let host = Links.split(url)?.host else { return nil }
+        return popular.first { $0.hosts.contains { host == $0 || host.hasSuffix("." + $0) } }
+    }
 }
 
 /// shared/progress.json
 public struct ProgressSpec: Codable, Sendable {
     public let progressPrefix: String
     public let donePrefix: String
+    public let existsPrefix: String
+    public let existsSuffix: String
     public let progressTemplate: String
     public let donePrint: String
     public let postprocessors: [String]

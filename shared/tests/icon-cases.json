@@ -1,0 +1,12 @@
+{
+  "note": "Which icon the apps take from a site's main page: the href, or null when the page names none they can use (then they try /favicon.ico). See icons.md.",
+  "cases": [
+    { "name": "several sizes: the smallest of at least 64", "html": "<html><head><link rel=\"shortcut icon\" href=\"https://x.test/favicon.ico\" type=\"image/x-icon\"><link rel=\"icon\" href=\"https://x.test/f_32x32.png\" sizes=\"32x32\"><link rel=\"icon\" href=\"https://x.test/f_96x96.png\" sizes=\"96x96\"><link rel=\"icon\" href=\"https://x.test/f_144x144.png\" sizes=\"144x144\"></head>", "icon": "https://x.test/f_96x96.png" },
+    { "name": "only small ones: the largest", "html": "<link href='/a.png' rel='icon' sizes='16x16'><link href='/b.png' rel='icon' sizes='32x32'>", "icon": "/b.png" },
+    { "name": "apple-touch-icon counts as 180", "html": "<link rel=\"icon\" href=\"/favicon.ico\"><link rel=\"apple-touch-icon\" href=\"/touch.png?a=1&amp;b=2\">", "icon": "/touch.png?a=1&b=2" },
+    { "name": "SVG and mask icons are skipped", "html": "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/i.svg\"><link rel=\"mask-icon\" href=\"/m.png\" sizes=\"96x96\"><LINK REL=ICON HREF=/plain.png>", "icon": "/plain.png" },
+    { "name": "several sizes in one tag", "html": "<link rel=\"icon\" href=\"/multi.ico\" sizes=\"16x16 48x48\"><link rel=\"icon\" href=\"/small.png\" sizes=\"32x32\">", "icon": "/multi.ico" },
+    { "name": "data and script links are refused", "html": "<link rel=\"icon\" href=\"data:image/png;base64,AAAA\"><link rel=\"icon\" href=\"javascript:alert(1)\">", "icon": null },
+    { "name": "no icon", "html": "<link rel=\"stylesheet\" href=\"/icon.css\"><title>icon</title>", "icon": null }
+  ]
+}

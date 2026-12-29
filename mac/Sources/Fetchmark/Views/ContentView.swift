@@ -8,10 +8,10 @@ struct ContentView: View {
     @EnvironmentObject var queue: DownloadQueue
 
     var body: some View {
-        NavigationSplitView {
+        HStack(spacing: 0) {
             Sidebar()
-                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
-        } detail: {
+                .frame(width: 212)
+                .background(Brand.sidebar.ignoresSafeArea())
             Group {
                 switch model.page {
                 case .download: HomeView()
@@ -20,11 +20,13 @@ struct ContentView: View {
                 case .settings: SettingsView()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AmbientBackground())
-            .toolbarBackground(.hidden, for: .windowToolbar)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .tint(Brand.pink)
+        .background(Brand.window.ignoresSafeArea())
+        .foregroundStyle(Brand.text)
+        .tint(Brand.primary)
+        // The colours are light ones, whatever the Mac uses.
+        .preferredColorScheme(.light)
         .navigationTitle(model.t("nav.\(model.page.rawValue)"))
         .sheet(isPresented: Binding(get: { !model.acceptedNotice }, set: { _ in })) {
             NoticeSheet()
@@ -48,14 +50,14 @@ struct Sidebar: View {
     @EnvironmentObject var queue: DownloadQueue
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 30, height: 30)
-                    .shadow(color: Brand.pink.opacity(0.3), radius: 4, y: 2)
-                Text(model.t("app.name")).font(.system(size: 16, weight: .bold, design: .rounded))
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 11) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36)
+                    .accessibilityHidden(true)
+                Text(model.t("app.name")).font(.system(size: 16, weight: .semibold)).foregroundStyle(Brand.text)
             }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 14)
+            .padding(.horizontal, 6)
+            .padding(.bottom, 18)
 
             ForEach(Page.allCases) { page in item(page) }
 
@@ -63,17 +65,20 @@ struct Sidebar: View {
 
             if queue.activeCount > 0 {
                 activity
+            } else if queue.pausedCount > 0 {
+                paused
             }
-            HStack(spacing: 6) {
-                Circle().fill(engine.isReady ? Color.green : Color.orange).frame(width: 7, height: 7)
+            HStack(spacing: 7) {
+                Circle().fill(engine.isReady ? Brand.secondary : Brand.danger).frame(width: 7, height: 7)
                 Text(engine.isReady ? "yt-dlp \(engine.ytdlpVersion ?? "")" : model.t("engine.setupTitle"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.system(size: 12)).foregroundStyle(Brand.quietText).lineLimit(1)
             }
-            .padding(.horizontal, 8)
-            .padding(.top, 8)
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 18)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
@@ -82,27 +87,38 @@ struct Sidebar: View {
         return Button {
             model.page = page
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: page.icon).font(.system(size: 14, weight: .semibold)).frame(width: 20)
-                Text(model.t("nav.\(page.rawValue)")).font(.system(size: 13, weight: on ? .semibold : .medium))
+            HStack(spacing: 11) {
+                Image(systemName: page.icon).font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(on ? Brand.primary : Brand.softText)
+                    .frame(width: 18)
+                Text(model.t("nav.\(page.rawValue)")).font(.system(size: 14, weight: on ? .semibold : .medium)).lineLimit(1)
                 Spacer(minLength: 4)
-                if page == .downloads && queue.activeCount > 0 {
-                    Text("\(queue.activeCount)")
-                        .font(.caption.weight(.bold)).monospacedDigit()
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(on ? Color.white.opacity(0.25) : Brand.pink.opacity(0.15)))
-                        .foregroundStyle(on ? Color.white : Brand.pink)
+                if page == .downloads && queue.openCount > 0 {
+                    Text("\(queue.openCount)").font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(Brand.softText)
                 }
             }
-            .foregroundStyle(on ? Color.white : Color.primary.opacity(0.85))
-            .padding(.horizontal, 10)
+            .foregroundStyle(on ? Brand.text : Brand.softText)
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .background(on ? Brand.card : Color.clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// Nothing is running, but some downloads can be carried on.
+    private var paused: some View {
+        Button { model.page = .downloads } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "pause.fill").font(.system(size: 11)).foregroundStyle(Brand.secondary)
+                Text("\(model.t("downloads.paused")) · \(queue.pausedCount)").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Brand.secondaryText)
+            .padding(.horizontal, 12)
             .frame(height: 34)
-            .background {
-                if on {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Brand.gradient)
-                        .shadow(color: Brand.pink.opacity(0.3), radius: 6, y: 3)
-                }
-            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -115,14 +131,12 @@ struct Sidebar: View {
         let overall = fractions.isEmpty ? nil : fractions.reduce(0, +) / Double(running.count)
         return Button { model.page = .downloads } label: {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(Brand.pink)
-                    Text("\(model.t("downloads.downloading")) · \(running.count)").font(.caption.weight(.semibold))
-                }
-                GradientProgress(fraction: overall)
+                Text("\(model.t("downloads.downloading")) · \(running.count)").font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Brand.text).lineLimit(1)
+                ProgressBar(fraction: overall)
             }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -135,33 +149,31 @@ struct NoticeSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
-                Text(model.t("notice.title")).font(.title2.weight(.semibold))
-            }
+            Text(model.t("notice.title")).font(.system(size: 19, weight: .semibold))
             Text(model.t("notice.text"))
+                .font(.system(size: 14))
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(model.t("notice.agree"), isOn: $agreed)
                 .toggleStyle(.checkbox)
             HStack {
-                Picker("", selection: $model.language) {
-                    Text("English").tag("en")
-                    Text("தமிழ்").tag("ta")
-                }
-                .labelsHidden()
-                .fixedSize()
+                Dropdown(items: [DropdownItem(value: "en", title: "English"), DropdownItem(value: "ta", title: "தமிழ்")],
+                         selection: $model.language, label: model.t("settings.language"))
+                    .frame(width: 130)
                 Spacer()
                 Button(model.t("notice.continue")) {
                     model.acceptedNotice = true
                     Task { await model.engine.install() }
                 }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(GradientButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(!agreed)
             }
         }
+        .foregroundStyle(Brand.text)
+        .tint(Brand.primary)
         .padding(24)
         .frame(width: 460)
+        .background(Brand.card)
     }
 }
 
@@ -176,28 +188,32 @@ struct EngineCard: View {
             EmptyView()
         case .working(let message, let fraction):
             card {
-                Text(message)
-                GradientProgress(fraction: fraction)
+                Text(message).foregroundStyle(Brand.quietText)
+                ProgressBar(fraction: fraction)
             }
         case .failed(let message):
             card {
-                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(Brand.danger)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button(model.t("downloads.retry")) { Task { await engine.install() } }
+                    .buttonStyle(PrimaryButtonStyle())
             }
         case .missing:
             card {
-                Text(model.t("engine.setupText")).foregroundStyle(.secondary)
+                Text(model.t("engine.setupText")).foregroundStyle(Brand.quietText)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button(model.t("engine.setup")) { Task { await engine.install() } }
-                    .buttonStyle(GradientButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle())
             }
         }
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(model.t("engine.setupTitle"), systemImage: "shippingbox").font(.headline)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle(text: model.t("engine.setupTitle"))
             content()
         }
+        .font(.system(size: 14))
         .card()
     }
 }

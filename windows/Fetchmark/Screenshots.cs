@@ -21,7 +21,6 @@ public static class Screenshots
             window.Width = 1180;
             window.Height = 820;
             model.Language = "en";
-            model.Theme = "light";
             model.Engine.ShowAsReady("2026.12.01");
             model.NoticeChecked = true;
             model.AcceptNoticeCommand.Execute(null);
@@ -30,53 +29,30 @@ public static class Screenshots
             // The welcome page first, before a link is pasted
             model.Page = 0;
             await Settle(window);
-            Save(window, Path.Combine(folder, "windows-home.png"), false);
+            Save(window, Path.Combine(folder, "windows-home.png"));
             Note("✓ windows-home.png");
 
             // Info on its way in
             model.ShowFetching(DemoVideo.Url!);
             await Settle(window);
-            Save(window, Path.Combine(folder, "windows-fetching.png"), false);
+            Save(window, Path.Combine(folder, "windows-fetching.png"));
             Note("✓ windows-fetching.png");
-            model.IsFetching = false;
-
-            model.Url = DemoVideo.Url!;
-            model.Info = DemoVideo;
+            model.ShowVideo(DemoVideo);
             await Settle(window, 3000);   // the thumbnail comes from the web
 
-            // The quality list, open: only the qualities this video has, with their frame rates
-            try
-            {
-                if (FindVisible<System.Windows.Controls.ComboBox>(window, "QualityBox") is { } box)
-                {
-                    box.IsDropDownOpen = true;
-                    await Settle(window);
-                    var popup = box.Template.FindName("PART_Popup", box) as System.Windows.Controls.Primitives.Popup;
-                    Save(window, Path.Combine(folder, "windows-quality-list.png"), false, popup?.Child as FrameworkElement);
-                    box.IsDropDownOpen = false;
-                    Note("✓ windows-quality-list.png");
-                }
-                else Note("✗ windows-quality-list.png: no quality box");
-            }
-            catch (Exception e) { Note("✗ windows-quality-list.png: " + e.Message); }
-
-            var shots = new (int Page, string Language, string Theme, string File)[]
-            {
-                (0, "en", "light", "windows-download.png"),
-                (0, "en", "dark", "windows-download-dark.png"),
-                (1, "en", "light", "windows-downloads.png"),
-                (2, "en", "light", "windows-history.png"),
-                (3, "en", "light", "windows-settings.png"),
-                (1, "en", "dark", "windows-downloads-dark.png"),
-                (0, "ta", "light", "windows-download-tamil.png"),
-            };
-            foreach (var (page, language, theme, file) in shots)
+            foreach (var (page, language, file) in new[]
+                     {
+                         (0, "en", "windows-download.png"),
+                         (1, "en", "windows-downloads.png"),
+                         (2, "en", "windows-history.png"),
+                         (3, "en", "windows-settings.png"),
+                         (0, "ta", "windows-download-tamil.png"),
+                     })
             {
                 model.Language = language;
-                model.Theme = theme;
                 model.Page = page;
                 await Settle(window);
-                Save(window, Path.Combine(folder, file), theme == "dark");
+                Save(window, Path.Combine(folder, file));
                 Note("✓ " + file);
             }
             return 0;
@@ -88,17 +64,6 @@ public static class Screenshots
         }
     }
 
-    static T? FindVisible<T>(DependencyObject parent, string name) where T : FrameworkElement
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T t && t.Name == name && t.IsVisible) return t;
-            if (FindVisible<T>(child, name) is { } found) return found;
-        }
-        return null;
-    }
-
     static async Task Settle(Window window, int wait = 700)
     {
         window.UpdateLayout();
@@ -106,25 +71,15 @@ public static class Screenshots
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
     }
 
-    static void Save(MainWindow window, string file, bool dark, FrameworkElement? popup = null)
+    static void Save(MainWindow window, string file)
     {
         var root = (FrameworkElement)window.Content;
         var dpi = VisualTreeHelper.GetDpi(window);
         int w = (int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX), h = (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
-        {
-            var size = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
-            dc.DrawRectangle(new SolidColorBrush(dark ? Color.FromRgb(0x20, 0x20, 0x20) : Color.FromRgb(0xF3, 0xF3, 0xF3)), null, size);
-            dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, size);
-            // A dropdown list is a window of its own, so it is drawn on top where it sits on screen.
-            if (popup is { ActualWidth: > 0 })
-            {
-                var at = popup.PointToScreen(new Point(0, 0)) - root.PointToScreen(new Point(0, 0));
-                var where = new Rect(at.X / dpi.DpiScaleX, at.Y / dpi.DpiScaleY, popup.ActualWidth, popup.ActualHeight);
-                dc.DrawRectangle(new VisualBrush(popup) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, where);
-            }
-        }
+            dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null,
+                             new Rect(0, 0, root.ActualWidth, root.ActualHeight));
         var bitmap = new RenderTargetBitmap(w, h, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         var png = new PngBitmapEncoder();
@@ -139,40 +94,37 @@ public static class Screenshots
                                               "https://www.youtube.com/watch?v=aqz-KE-bpKQ", ["de", "en", "fr", "ta"], 2160, [])
     {
         Qualities = [new(2160, 60), new(1080, 60), new(720, 60), new(480, 30), new(360, 30)],
+        // With sizes, so the pictures show them
+        Formats =
+        [
+            new("avc1", "none", Height: 360, Fps: 30, Ext: "mp4", Bytes: 24_000_000), new("avc1", "none", Height: 480, Fps: 30, Ext: "mp4", Bytes: 51_000_000),
+            new("avc1", "none", Height: 720, Fps: 60, Ext: "mp4", Bytes: 122_000_000), new("avc1", "none", Height: 1080, Fps: 60, Ext: "mp4", Bytes: 235_000_000),
+            new("vp9", "none", Height: 2160, Fps: 60, Ext: "mp4", Bytes: 1_190_000_000),
+            new("none", "opus", Ext: "webm", Bytes: 10_700_000), new("none", "mp4a.40.2", Ext: "m4a", Bytes: 10_300_000),
+        ],
         AudioKbps = 160,
     };
 
-    static DownloadItem Sample(MainViewModel model, string url, string title, string preset, Func<DownloadRequest, DownloadRequest>? change = null,
-                               double? duration = null, double? size = null)
-    {
-        var p = model.Shared.Presets.Find(preset);
-        var request = new DownloadRequest(url, p.Id, "", "");
-        return new DownloadItem(title, p, change == null ? request : change(request), duration) { Size = size };
-    }
-
     static void AddSamples(MainViewModel model)
     {
-        var done = Sample(model, "https://youtu.be/a", "Tamil cooking: filter coffee at home", "video-1080",
-                          r => r with { Subtitles = "embed", SubtitleLanguages = "en,ta" }, 1830, 412_000_000);
-        done.State = DownloadState.Done; done.Fraction = 1;
-        var failed = Sample(model, "https://youtu.be/b", "Members-only live stream", "video-best", duration: 3605);
-        failed.State = DownloadState.Failed; failed.Error = model.L["error.private"]; failed.ErrorKind = "private";
-        var audio = Sample(model, "https://youtu.be/c", "Evening raga, live in Chennai", "audio-mp3", duration: 2712, size: 43_400_000);
-        audio.State = DownloadState.Downloading; audio.Fraction = 0.38;
-        var video = Sample(model, "https://youtu.be/d", "A walk through Jaffna market", "video-2160",
-                           r => r with { Container = "mkv", SectionStart = "1:00", SectionEnd = "2:30" }, 1265, 96_500_000);
-        video.State = DownloadState.Downloading; video.Fraction = 0.72;
-        foreach (var i in new[] { done, failed, audio, video })
+        void Add(string title, string preset, double length, double size, DownloadState state, double? fraction = null, string detail = "")
         {
-            model.Queue.Describe(i);
-            model.Queue.Items.Insert(0, i);
+            var p = model.Shared.Presets.Find(preset);
+            var item = new DownloadItem(title, p, new DownloadRequest("https://www.youtube.com/watch?v=sample", p.Id, "", ""), length)
+            {
+                Size = size, Fraction = fraction, Downloaded = fraction * size, Started = fraction != null, State = state,
+            };
+            if (state == DownloadState.Failed) { item.ErrorKind = "network"; item.Error = model.L["error.network"]; }
+            item.Detail = detail;
+            model.Queue.Describe(item);
+            model.Queue.Items.Add(item);
         }
-        audio.Detail = "2.4 MB/s · " + model.L.T("downloads.timeLeft", ("time", "0:41"));
-        video.Detail = "5.1 MB/s · " + model.L.T("downloads.timeLeft", ("time", "1:12"));
-
-        var waiting = Sample(model, "https://youtu.be/e", "Creative Commons nature film", "video-720", duration: 948);
-        model.Queue.Describe(waiting);
-        model.Queue.Items.Insert(0, waiting);
+        Add("Introduction to linear algebra, lecture 1", "video-1080", 3125, 412_000_000, DownloadState.Downloading, 0.62,
+            "4.2 MB/s · " + model.L.T("downloads.timeLeft", ("time", "0:41")));
+        Add("A walk through Jaffna market", "video-2160", 1265, 1_200_000_000, DownloadState.Paused, 0.38);
+        Add("Evening raga, live in Chennai", "audio-m4a", 2712, 43_400_000, DownloadState.Failed, 0.71);
+        Add("Creative Commons nature film", "video-720", 948, 186_000_000, DownloadState.Queued);
+        Add("Tamil grammar lesson 3", "audio-m4a", 1830, 28_700_000, DownloadState.Done, 1);
 
         foreach (var (title, preset, days) in new[]
                  {
@@ -182,8 +134,8 @@ public static class Screenshots
                      ("Bharathiyar poems, read aloud", "audio-m4a", 0),
                  })
         {
-            var item = Sample(model, "https://youtu.be/x", title, preset);
-            model.AddToHistory(item, "done", DateTimeOffset.Now.AddDays(-days));
+            var p = model.Shared.Presets.Find(preset);
+            model.AddToHistory(new DownloadItem(title, p, new DownloadRequest("https://www.youtube.com/watch?v=sample", p.Id, "", "")), "done", DateTimeOffset.Now.AddDays(-days));
         }
         model.RaiseCounts();
     }

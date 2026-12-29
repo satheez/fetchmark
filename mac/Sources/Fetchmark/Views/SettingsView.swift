@@ -24,176 +24,160 @@ struct SettingsView: View {
     var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent {
-                    HStack {
-                        Text(model.saveFolder).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
-                        Button(model.t("settings.choose"), action: chooseFolder)
-                    }
-                } label: {
-                    Label(model.t("settings.saveFolder"), systemImage: "folder")
-                }
-                Picker(selection: $model.defaultPreset) {
-                    ForEach(model.presets) { Text(model.presetLabel($0.id)).tag($0.id) }
-                } label: {
-                    Label(model.t("settings.defaultFormat"), systemImage: "film")
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField(text: $model.filenameTemplate) {
-                        Label(model.t("settings.filenameTemplate"), systemImage: "textformat")
-                    }
-                    Text(model.t("settings.filenameHelp")).font(.caption).foregroundStyle(.secondary)
-                }
-            } header: {
-                Text(model.t("settings.general"))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                PageHeader(title: model.t("nav.settings")) { EmptyView() }
+                general
+                downloads
+                network
+                engineSection
+                about
             }
+            .padding(.top, 8)
+            .padding(.bottom, 28)
+            .pageWidth()
+        }
+    }
 
-            Section {
-                Picker(selection: $model.container) {
-                    ForEach(model.shared.presets.containers, id: \.self) { Text(model.t("container.\($0)")).tag($0) }
-                } label: {
-                    Label(model.t("home.container"), systemImage: "doc")
+    private var general: some View {
+        SettingsSection(title: model.t("settings.general")) {
+            SettingRow(title: model.t("settings.saveFolder")) {
+                HStack(spacing: 10) {
+                    Text((model.saveFolder as NSString).abbreviatingWithTildeInPath).foregroundStyle(Brand.quietText).lineLimit(1).truncationMode(.middle)
+                    Button(model.t("settings.choose"), action: chooseFolder).buttonStyle(PlainButton()).fixedSize()
                 }
-                Picker(selection: $model.subtitles) {
-                    Text(model.t("settings.subtitlesOff")).tag("off")
-                    Text(model.t("settings.subtitlesEmbed")).tag("embed")
-                    Text(model.t("settings.subtitlesSrt")).tag("srt")
-                } label: {
-                    Label(model.t("settings.subtitles"), systemImage: "captions.bubble")
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField(text: $model.subtitleLanguages, prompt: Text("en,ta")) {
-                        Label(model.t("settings.subtitleLanguage"), systemImage: "globe")
-                    }
-                    Text(model.t("settings.subtitleLanguageHelp")).font(.caption).foregroundStyle(.secondary)
-                }
-                .disabled(model.subtitles == "off")
-                Toggle(isOn: $model.autoSubtitles) {
-                    Label(model.t("home.autoSubtitles"), systemImage: "waveform")
-                }
-                .disabled(model.subtitles == "off")
-                Picker(selection: $model.sponsorBlock) {
-                    ForEach(model.shared.presets.options.sponsorBlock, id: \.self) { Text(model.t("sponsor.\($0)")).tag($0) }
-                } label: {
-                    Label(model.t("home.sponsorBlock"), systemImage: "forward.end")
-                }
-                Toggle(isOn: $model.embedExtras) {
-                    Label(model.t("home.embedExtras"), systemImage: "photo.on.rectangle")
-                }
-            } header: {
-                Text(model.t("settings.downloadOptions"))
             }
-
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Picker(selection: $model.cookiesBrowser) {
-                        Text(model.t("settings.cookiesNone")).tag("")
-                        ForEach(Self.browsers, id: \.self) { Text(Self.browserName($0)).tag($0) }
-                    } label: {
-                        Label(model.t("settings.cookies"), systemImage: "person.badge.key")
-                    }
-                    Text(model.t("settings.cookiesHelp")).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if model.cookiesBrowser == "safari" {
-                        Text(model.t("settings.cookiesSafari")).font(.caption).foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Picker(selection: $model.speedLimit) {
-                    ForEach(model.shared.presets.options.speedLimits, id: \.self) { v in
-                        Text(v.isEmpty ? model.t("settings.speedNone") : Self.speedName(v)).tag(v)
-                    }
-                } label: {
-                    Label(model.t("settings.speedLimit"), systemImage: "speedometer")
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField(text: $model.proxy, prompt: Text("socks5://127.0.0.1:1080")) {
-                        Label(model.t("settings.proxy"), systemImage: "network")
-                    }
-                    Text(model.t("settings.proxyHelp")).font(.caption).foregroundStyle(.secondary)
-                }
-            } header: {
-                Text(model.t("settings.network"))
+            SettingRow(title: model.t("settings.defaultFormat")) {
+                pick("settings.defaultFormat", model.presets.map { DropdownItem(value: $0.id, title: model.presetLabel($0.id)) }, $model.defaultPreset)
             }
-
-            Section {
-                Picker(selection: $model.theme) {
-                    Text(model.t("settings.themeSystem")).tag("system")
-                    Text(model.t("settings.themeLight")).tag("light")
-                    Text(model.t("settings.themeDark")).tag("dark")
-                } label: {
-                    Label(model.t("settings.theme"), systemImage: "circle.lefthalf.filled")
-                }
-                Picker(selection: $model.language) {
-                    Text("English").tag("en")
-                    Text("தமிழ்").tag("ta")
-                } label: {
-                    Label(model.t("settings.language"), systemImage: "character.bubble")
-                }
-            } header: {
-                Text(model.t("settings.appearance"))
+            SettingRow(title: model.t("settings.filenameTemplate"), help: model.t("settings.filenameHelp")) {
+                OutlinedField(prompt: "%(title)s.%(ext)s", text: $model.filenameTemplate, label: model.t("settings.filenameTemplate")).frame(width: Self.controlWidth)
             }
-
-            Section {
-                engineRow("yt-dlp", installed: engine.ytdlpVersion != nil, detail: engine.ytdlpVersion)
-                engineRow("ffmpeg", installed: engine.ffmpegInstalled, detail: nil)
-                engineRow("Deno", installed: engine.denoInstalled, detail: nil)
-                HStack {
-                    switch engine.status {
-                    case .working(let message, let fraction):
-                        Text(message).foregroundStyle(.secondary)
-                        if let fraction { ProgressView(value: fraction).frame(width: 140) } else { ProgressView().controlSize(.small) }
-                    case .failed(let message):
-                        Text(message).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                    case .ready:
-                        if let v = engine.ytdlpVersion { Text(model.t("settings.updated", ["version": v])).foregroundStyle(.secondary) }
-                    case .missing:
-                        EmptyView()
-                    }
-                    Spacer()
-                    Button(engine.isReady ? model.t("settings.update") : model.t("engine.setup"), systemImage: "arrow.triangle.2.circlepath") {
-                        Task { await engine.install(update: true) }
-                    }
-                    .disabled(engine.isWorking)
-                }
-            } header: {
-                Text(model.t("settings.engine"))
-            }
-
-            Section {
-                HStack(spacing: 12) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Fetchmark").font(.headline)
-                        Text(model.t("settings.version", ["version": appVersion])).foregroundStyle(.secondary)
-                    }
-                }
-                Text(model.t("settings.aboutText")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(model.t("settings.legal"), systemImage: "hand.raised").font(.headline)
-                    Text(model.t("notice.text")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Link("github.com/satheez/fetchmark", destination: URL(string: "https://github.com/satheez/fetchmark")!)
-                if let url = URL(string: model.shared.sites.listUrl) {
-                    Link(model.t("settings.supportedSites"), destination: url)
-                }
-            } header: {
-                Text(model.t("settings.about"))
+            SettingRow(title: model.t("settings.language"), last: true) {
+                pick("settings.language", [DropdownItem(value: "en", title: "English"), DropdownItem(value: "ta", title: "தமிழ்")], $model.language)
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .frame(maxWidth: 760)
-        .frame(maxWidth: .infinity)
+    }
+
+    private var downloads: some View {
+        SettingsSection(title: model.t("settings.downloadOptions")) {
+            SettingRow(title: model.t("home.container")) {
+                pick("home.container", model.shared.presets.containers.map { DropdownItem(value: $0, title: model.t("container.\($0)")) }, $model.container)
+            }
+            SettingRow(title: model.t("settings.subtitles")) {
+                pick("settings.subtitles", [DropdownItem(value: "off", title: model.t("settings.subtitlesOff")),
+                                            DropdownItem(value: "embed", title: model.t("settings.subtitlesEmbed")),
+                                            DropdownItem(value: "srt", title: model.t("settings.subtitlesSrt"))], $model.subtitles)
+            }
+            SettingRow(title: model.t("settings.subtitleLanguage"), help: model.t("settings.subtitleLanguageHelp")) {
+                OutlinedField(prompt: "en,ta", text: $model.subtitleLanguages, label: model.t("settings.subtitleLanguage")).frame(width: Self.controlWidth)
+            }
+            .disabled(model.subtitles == "off")
+            .opacity(model.subtitles == "off" ? 0.5 : 1)
+            SettingRow(title: model.t("home.autoSubtitles")) { toggle("home.autoSubtitles", $model.autoSubtitles) }
+                .disabled(model.subtitles == "off")
+                .opacity(model.subtitles == "off" ? 0.5 : 1)
+            SettingRow(title: model.t("home.sponsorBlock")) {
+                pick("home.sponsorBlock", model.shared.presets.options.sponsorBlock.map { DropdownItem(value: $0, title: model.t("sponsor.\($0)")) }, $model.sponsorBlock)
+            }
+            SettingRow(title: model.t("home.embedExtras"), last: true) { toggle("home.embedExtras", $model.embedExtras) }
+        }
+    }
+
+    private var network: some View {
+        SettingsSection(title: model.t("settings.network")) {
+            SettingRow(title: model.t("settings.cookies"), help: model.t("settings.cookiesHelp"),
+                       warning: model.cookiesBrowser == "safari" ? model.t("settings.cookiesSafari") : nil) {
+                pick("settings.cookies", browserItems, $model.cookiesBrowser)
+            }
+            SettingRow(title: model.t("settings.speedLimit")) {
+                pick("settings.speedLimit", model.shared.presets.options.speedLimits.map {
+                    DropdownItem(value: $0, title: $0.isEmpty ? model.t("settings.speedNone") : Self.speedName($0))
+                }, $model.speedLimit)
+            }
+            SettingRow(title: model.t("settings.proxy"), help: model.t("settings.proxyHelp"), last: true) {
+                OutlinedField(prompt: "socks5://127.0.0.1:1080", text: $model.proxy, label: model.t("settings.proxy")).frame(width: Self.controlWidth)
+            }
+        }
+    }
+
+    private var engineSection: some View {
+        SettingsSection(title: model.t("settings.engine")) {
+            engineRow("yt-dlp", installed: engine.ytdlpVersion != nil, detail: engine.ytdlpVersion)
+            engineRow("FFmpeg", installed: engine.ffmpegInstalled, detail: nil)
+            engineRow("Deno", installed: engine.denoInstalled, detail: nil)
+            HStack(spacing: 14) {
+                switch engine.status {
+                case .working(let message, let fraction):
+                    Text(message).foregroundStyle(Brand.quietText).lineLimit(1)
+                    ProgressBar(fraction: fraction).frame(width: 140)
+                case .failed(let message):
+                    Text(message).foregroundStyle(Brand.danger).fixedSize(horizontal: false, vertical: true)
+                case .ready:
+                    if let v = engine.ytdlpVersion { Text(model.t("settings.updated", ["version": v])).foregroundStyle(Brand.quietText) }
+                case .missing:
+                    EmptyView()
+                }
+                Spacer(minLength: 0)
+                Button(engine.isReady ? model.t("settings.update") : model.t("engine.setup")) {
+                    Task { await engine.install(update: true) }
+                }
+                .buttonStyle(PlainButton())
+                .disabled(engine.isWorking)
+            }
+            .font(.system(size: 14))
+            .padding(.vertical, 12)
+        }
+    }
+
+    private var about: some View {
+        SettingsSection(title: model.t("settings.about")) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.t("app.name")).font(.system(size: 15, weight: .semibold))
+                        Text(model.t("settings.version", ["version": appVersion])).foregroundStyle(Brand.quietText)
+                    }
+                }
+                Text(model.t("settings.aboutText")).foregroundStyle(Brand.quietText).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.t("settings.legal")).fontWeight(.semibold)
+                    Text(model.t("notice.text")).foregroundStyle(Brand.quietText).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 20) {
+                    Link(destination: URL(string: "https://github.com/satheez/fetchmark")!) { Text("github.com/satheez/fetchmark").underline() }
+                    if let url = URL(string: model.shared.sites.listUrl) {
+                        Link(destination: url) { Text(model.t("settings.supportedSites")).underline() }
+                    }
+                }
+                .foregroundStyle(Brand.primary)
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(Brand.text)
+            .padding(.vertical, 18)
+        }
+    }
+
+    private var browserItems: [DropdownItem<String>] {
+        let none = DropdownItem(value: "", title: model.t("settings.cookiesNone"))
+        return [none] + Self.browsers.map { DropdownItem(value: $0, title: Self.browserName($0)) }
+    }
+
+    private static let controlWidth: CGFloat = 280
+
+    private func pick(_ key: String, _ items: [DropdownItem<String>], _ selection: Binding<String>) -> some View {
+        Dropdown(items: items, selection: selection, label: model.t(key)).frame(width: Self.controlWidth)
+    }
+
+    private func toggle(_ key: String, _ isOn: Binding<Bool>) -> some View {
+        Toggle(model.t(key), isOn: isOn).labelsHidden().toggleStyle(.switch).tint(Brand.primary)
     }
 
     private func engineRow(_ name: String, installed: Bool, detail: String?) -> some View {
-        LabeledContent {
+        SettingRow(title: name) {
             Text(installed ? (detail ?? model.t("settings.installed")) : model.t("settings.notInstalled"))
-                .foregroundStyle(installed ? .secondary : Color.orange)
-        } label: {
-            Label(name, systemImage: installed ? "checkmark.seal" : "exclamationmark.circle")
+                .foregroundStyle(installed ? Brand.quietText : Brand.danger)
         }
     }
 
@@ -204,5 +188,45 @@ struct SettingsView: View {
         panel.canCreateDirectories = true
         panel.directoryURL = URL(fileURLWithPath: model.saveFolder)
         if panel.runModal() == .OK, let url = panel.url { model.saveFolder = url.path }
+    }
+}
+
+/// A heading and a card of settings.
+struct SettingsSection<Rows: View>: View {
+    let title: String
+    @ViewBuilder let rows: () -> Rows
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            SectionTitle(text: title)
+            VStack(spacing: 0) { rows() }
+                .padding(.horizontal, 20)
+                .card(padding: 0)
+        }
+    }
+}
+
+/// One setting: its name, a line of help if it needs one, and its control on the right.
+struct SettingRow<Control: View>: View {
+    let title: String
+    var help: String?
+    var warning: String?
+    var last = false
+    @ViewBuilder let control: () -> Control
+
+    var body: some View {
+        HStack(spacing: 24) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 14)).foregroundStyle(Brand.text)
+                if let help { Text(help).font(.system(size: 12)).foregroundStyle(Brand.quietText) }
+                if let warning { Text(warning).font(.system(size: 12)).foregroundStyle(Brand.danger) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            control().font(.system(size: 14))
+        }
+        .padding(.vertical, 9)
+        .frame(minHeight: 54)
+        .overlay(alignment: .bottom) { if !last { Rectangle().fill(Brand.rule).frame(height: 1) } }
     }
 }

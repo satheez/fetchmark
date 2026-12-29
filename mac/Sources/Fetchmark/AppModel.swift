@@ -20,10 +20,10 @@ enum Page: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var icon: String {
         switch self {
-        case .download: return "arrow.down.circle"
-        case .downloads: return "list.bullet.rectangle"
-        case .history: return "clock.arrow.circlepath"
-        case .settings: return "gearshape"
+        case .download: return "arrow.down.to.line"
+        case .downloads: return "list.bullet"
+        case .history: return "clock"
+        case .settings: return "slider.horizontal.3"
         }
     }
 }
@@ -42,6 +42,7 @@ final class AppModel: ObservableObject {
     /// What the Download page shows. It lives here so it stays when you visit another page.
     let home = HomeSession()
     let history: HistoryStore?
+    let icons: SiteIcons
 
     @Published var page: Page = .download
     @Published var strings: Strings
@@ -66,10 +67,8 @@ final class AppModel: ObservableObject {
     @Published var proxy: String { didSet { defaults.set(proxy, forKey: "proxy") } }
     /// Sample video for the README pictures.
     @Published var demoInfo: VideoInfo?
-    /// For the screenshots: show the "getting video info" card, and open the quality list.
+    /// For the screenshots: show the "getting video info" card.
     @Published var demoFetching = false
-    @Published var demoOpenQuality = false
-    @Published var theme: String { didSet { defaults.set(theme, forKey: "theme"); applyTheme() } }
     @Published var language: String {
         didSet { defaults.set(language, forKey: "language"); strings = Strings(table: shared.strings, language: language) }
     }
@@ -100,17 +99,23 @@ final class AppModel: ObservableObject {
         cookiesBrowser = defaults.string(forKey: "cookiesBrowser") ?? ""
         speedLimit = defaults.string(forKey: "speedLimit") ?? ""
         proxy = defaults.string(forKey: "proxy") ?? ""
-        theme = defaults.string(forKey: "theme") ?? "system"
         acceptedNotice = defaults.bool(forKey: "acceptedNotice")
 
         Paths.ensure(Paths.home)
         history = try? HistoryStore(path: Paths.history.path)
         var engineStrings: () -> Strings = { Strings(table: files.strings, language: "en") }
         engine = EngineManager(spec: files.engine, folder: Paths.engine, strings: { engineStrings() })
-        queue = DownloadQueue()
+        // The README pictures use sample downloads, which aren't kept.
+        let touring = ScreenshotTour.folder != nil
+        queue = DownloadQueue(store: touring ? nil : QueueStore(file: Paths.queue))
+        icons = SiteIcons(sites: files.sites)
         engineStrings = { [unowned self] in self.strings }
         queue.model = self
-        applyTheme()
+        queue.restore()
+        icons.restore()
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [queue] _ in
+            MainActor.assumeIsolated { queue.shutDown() }
+        }
     }
 
     func t(_ key: String, _ values: [String: String] = [:]) -> String { strings.t(key, values) }
@@ -128,14 +133,6 @@ final class AppModel: ObservableObject {
         DownloadChoices(preset: shared.presets.preset(id: defaultPreset).id, container: container, subtitles: subtitles,
                         subtitleLanguages: subtitleLanguages.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
                         autoSubtitles: autoSubtitles, sponsorBlock: sponsorBlock, embedExtras: embedExtras)
-    }
-
-    func applyTheme() {
-        switch theme {
-        case "light": NSApp?.appearance = NSAppearance(named: .aqua)
-        case "dark": NSApp?.appearance = NSAppearance(named: .darkAqua)
-        default: NSApp?.appearance = nil
-        }
     }
 
     func request(url: String, choices: DownloadChoices? = nil, noPlaylist: Bool? = nil) -> DownloadRequest {
@@ -198,6 +195,12 @@ final class AppModel: ObservableObject {
     func addToHistory(_ entry: HistoryEntry) {
         try? history?.add(entry)
         historyVersion += 1
+    }
+
+    /// "Clip.mp4 was saved on 16 December 2026 in the same quality. …"
+    func savedText(_ entry: HistoryEntry) -> String {
+        t("duplicate.text", ["file": (entry.path as NSString).lastPathComponent,
+                             "date": entry.date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: Locale(identifier: language == "ta" ? "ta" : Locale.current.identifier)))])
     }
 
     func open(_ path: String) { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }

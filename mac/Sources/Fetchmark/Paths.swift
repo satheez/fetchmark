@@ -12,6 +12,10 @@ enum Paths {
 
     static var engine: URL { home.appendingPathComponent("engine", isDirectory: true) }
     static var history: URL { home.appendingPathComponent("history.sqlite") }
+    /// Downloads that aren't finished.
+    static var queue: URL { home.appendingPathComponent("queue.json") }
+    /// Icons loaded from the sites themselves (see shared/icons.md).
+    static var icons: URL { home.appendingPathComponent("icons", isDirectory: true) }
 
     static var defaultSaveFolder: URL {
         FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]

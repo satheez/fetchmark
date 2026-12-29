@@ -15,6 +15,8 @@
     { "line": "[Merger] Merging formats into \"x.mp4\"", "expect": { "type": "processing" } },
     { "line": "[ExtractAudio] Destination: x.mp3", "expect": { "type": "processing" } },
     { "line": "[download] Destination: x.f137.mp4", "expect": null },
+    { "line": "[download] /Users/me/Movies/Fetchmark/My video.mp4 has already been downloaded", "expect": { "type": "exists", "path": "/Users/me/Movies/Fetchmark/My video.mp4" } },
+    { "line": "[download] C:\\Users\\me\\Videos\\A.mp4 has already been downloaded", "expect": { "type": "exists", "path": "C:\\Users\\me\\Videos\\A.mp4" } },
     { "line": "[youtube] Extracting URL: https://www.youtube.com/watch?v=x", "expect": null },
     { "line": "", "expect": null },
     { "line": "hello", "expect": null }

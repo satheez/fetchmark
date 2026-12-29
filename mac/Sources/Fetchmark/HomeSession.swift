@@ -16,6 +16,34 @@ final class HomeSession: ObservableObject {
     /// Set when too many links were looked up in a minute; Paste and Get info wait until then.
     @Published private(set) var pausedUntil: Date?
 
+    /// Set when a video that's already here is asked for again; the page shows it as a question.
+    @Published var question: Question?
+
+    /// The video, or videos, waiting for an answer.
+    struct Question: Identifiable {
+        enum Found {
+            /// Already in Downloads, not finished.
+            case queued
+            /// Saved earlier, and the file is still there.
+            case saved(HistoryEntry)
+            /// Some videos of a playlist.
+            case several(Int)
+        }
+        struct Wanted {
+            let request: DownloadRequest
+            let title: String
+            let thumbnail: String?
+            let duration: Double?
+            let best: Int?
+            let duplicate: DownloadQueue.Duplicate?
+        }
+        let id = UUID()
+        let found: Found
+        let wanted: [Wanted]
+    }
+
+    enum Answer { case replace, keepBoth, skip }
+
     /// More than this many lookups in `window` seconds pauses lookups for `window` seconds.
     static let maxLookups = 60
     static let window: TimeInterval = 60
@@ -61,6 +89,8 @@ final class HomeSession: ObservableObject {
         fetching = true
         message = nil
         info = nil
+        // Other sites' icons wait until yt-dlp has accepted the link.
+        if model.icons.isPopular(url) { model.icons.load(for: url, proxy: model.proxy) }
         generation += 1
         let mine = generation
         Task {
@@ -77,6 +107,7 @@ final class HomeSession: ObservableObject {
                 choices = c
                 infoURL = url
                 info = result
+                model.icons.load(for: url, proxy: model.proxy)
             } catch {
                 guard mine == generation else { return }
                 if !(error is CancellationError) {
@@ -101,6 +132,54 @@ final class HomeSession: ObservableObject {
         link = ""
         info = nil
         message = nil
+    }
+
+    // MARK: Download, asking first about what's already here
+
+    func download(_ info: VideoInfo, _ choices: DownloadChoices) {
+        let request = model.request(url: info.url ?? infoURL, choices: choices, noPlaylist: true)
+        let duplicate = model.queue.duplicate(of: request, best: info.bestTier)
+        let wanted = Question.Wanted(request: request, title: info.title, thumbnail: info.thumbnail, duration: info.duration,
+                                     best: info.bestTier, duplicate: duplicate)
+        switch duplicate {
+        case nil: add([wanted], .skip)
+        case .inQueue: question = Question(found: .queued, wanted: [wanted])
+        case .saved(let entry): question = Question(found: .saved(entry), wanted: [wanted])
+        }
+    }
+
+    func download(_ entries: [PlaylistEntry], _ choices: DownloadChoices) {
+        var c = choices
+        c.sectionStart = ""
+        c.sectionEnd = ""
+        let saved = model.history?.finishedByVideo() ?? [:]
+        let wanted = entries.map { e in
+            let request = model.request(url: e.url, choices: c, noPlaylist: true)
+            return Question.Wanted(request: request, title: e.title, thumbnail: nil, duration: e.duration, best: nil,
+                                   duplicate: model.queue.duplicate(of: request, best: nil, saved: saved))
+        }
+        let here = wanted.filter { $0.duplicate != nil }.count
+        if here == 0 { add(wanted, .skip) } else { question = Question(found: .several(here), wanted: wanted) }
+    }
+
+    func answer(_ question: Question, _ answer: Answer) {
+        self.question = nil
+        add(question.wanted, answer)
+    }
+
+    /// Adds the videos. A video that's still in Downloads is never added twice.
+    private func add(_ wanted: [Question.Wanted], _ answer: Answer) {
+        for w in wanted {
+            var copy: DownloadQueue.Copy?
+            switch (w.duplicate, answer) {
+            case (nil, _): break
+            case (.saved(let entry), .replace): copy = .replace(entry.path)
+            case (.saved(let entry), .keepBoth): copy = .keepBoth(entry.path)
+            default: continue
+            }
+            model.queue.add(w.request, title: w.title, thumbnail: w.thumbnail, duration: w.duration, best: w.best, copy: copy)
+        }
+        done()
     }
 
     /// After Download: the box empties and the page is ready for the next link.

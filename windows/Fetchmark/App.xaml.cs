@@ -34,10 +34,9 @@ public partial class App : Application
         }
 
         var settings = AppSettings.Load();
-        ApplyTheme(settings.Theme);
         Model = new MainViewModel(shared, settings);
         var window = new MainWindow { DataContext = Model };
-        window.Closed += (_, _) => Shutdown();
+        window.Closed += (_, _) => { Model?.Queue.ShutDown(); Shutdown(); };
         window.Show();
 
         if (shotsDir != null)
@@ -48,15 +47,5 @@ public partial class App : Application
 
         await Model.Engine.Refresh();
         if (Model.Settings.AcceptedNotice && !Model.Engine.IsReady) await Model.Engine.Install();
-    }
-
-    public static void ApplyTheme(string theme)
-    {
-        Current.ThemeMode = theme switch
-        {
-            "light" => ThemeMode.Light,
-            "dark" => ThemeMode.Dark,
-            _ => ThemeMode.System,
-        };
     }
 }

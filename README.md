@@ -5,20 +5,19 @@
 A small, free app for Mac and Windows that downloads videos and audio from YouTube and more than a thousand other sites. Paste a link, pick a quality, and it saves the file. It's built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), and the app is available in English and Tamil.
 
 [![Tests](https://github.com/satheez/fetchmark/actions/workflows/ci.yml/badge.svg)](https://github.com/satheez/fetchmark/actions/workflows/ci.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-5B21B6.svg)](LICENSE)
-![Mac and Windows](https://img.shields.io/badge/Mac%20%7C%20Windows-DB2777.svg)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-6B1D2E.svg)](LICENSE)
+![Mac and Windows](https://img.shields.io/badge/Mac%20%7C%20Windows-6C7780.svg)
 
 ## Screenshots
 
 | Mac | Windows |
 | --- | --- |
 | ![Fetchmark on a Mac: a video with its choices](docs/images/mac-download.png) | ![Fetchmark on Windows: a video with its choices](docs/images/windows-download.png) |
-| ![Only the qualities the video has, with frame rates, on a Mac](docs/images/mac-quality-list.png) | ![Only the qualities the video has, with frame rates, on Windows](docs/images/windows-quality-list.png) |
 | ![Getting a video's details on a Mac](docs/images/mac-fetching.png) | ![Getting a video's details on Windows](docs/images/windows-fetching.png) |
 | ![Downloads on a Mac, with length and size](docs/images/mac-downloads.png) | ![Downloads on Windows, with length and size](docs/images/windows-downloads.png) |
 | ![History on a Mac, grouped by day](docs/images/mac-history.png) | ![History on Windows, grouped by day](docs/images/windows-history.png) |
 | ![Fetchmark in Tamil on a Mac](docs/images/mac-download-tamil.png) | ![Fetchmark in Tamil on Windows](docs/images/windows-download-tamil.png) |
-| ![Dark mode on a Mac](docs/images/mac-download-dark.png) | ![Dark mode on Windows](docs/images/windows-download-dark.png) |
+| ![Settings on a Mac](docs/images/mac-settings.png) | ![Settings on Windows](docs/images/windows-settings.png) |
 
 Every picture is made by the app itself on GitHub's Mac and Windows machines, so they always show the current version. All of them are in [docs/images](docs/images).
 
@@ -27,7 +26,8 @@ Every picture is made by the app itself on GitHub's Mac and Windows machines, so
 ## What it does
 
 - **Paste and go:** paste a link (or copy one, and Fetchmark offers it), see the title, length, thumbnail and best quality on offer, and download. Pasting a new link while one is loading switches to the new one, and after you click Download the box is ready for the next link.
-- **Video quality:** best available, best for any player (H.264, plays everywhere), or 4K, 1440p, 1080p, 720p, 480p and 360p, in a dropdown list. Fetchmark only lists the qualities a video actually has, with their frame rates (for example "Full HD · 60 fps"), so a 1080p video never offers 4K. Save as MP4 or MKV.
+- **Video quality:** best available, best for any player (H.264, plays everywhere), or 4K, 1440p, 1080p, 720p, 480p and 360p. Fetchmark only lists the qualities a video actually has, with their frame rates (for example "Full HD, 60 fps"), so a 1080p video never offers 4K. Save as MP4 or MKV.
+- **Size before you download:** each quality shows about how big the file will be, when the site says, and so does the Download button.
 - **Audio only:** M4A, MP3 (best quality), Opus, FLAC or WAV.
 - **Subtitles:** add them to the video or save them as .srt files, in the languages you choose, with or without the auto-generated ones.
 - **Part of a video:** download just a stretch, like 1:30 to 4:00.
@@ -36,11 +36,13 @@ Every picture is made by the app itself on GitHub's Mac and Windows machines, so
 - **Playlists:** see every video in a playlist, tick the ones you want, and download them together.
 - **Members-only and age-restricted videos:** use your sign-in from a browser on the same computer, for videos you can already watch there.
 - **Speed limit and proxy:** in Settings, if you need them.
-- **Several at once:** up to three downloads run together, with progress, speed, time left, the video's length and the file's size. Cancel, retry or remove any of them.
+- **Several at once:** up to three downloads run together, with progress, speed, time left, the video's length and the file's size.
+- **Pause and resume:** one download or all of them. If the connection drops, or Fetchmark or the computer stops, the download is still in the list and carries on from where it was. (A download of only part of a video can't be paused; it starts again.)
+- **No accidental duplicates:** if you already have a video in the same quality, Fetchmark asks whether to replace it or keep both. Another quality of the same video is saved beside the first.
 - **History:** grouped by day. Search what you've downloaded, open it, show it in its folder, or download it again.
 - **Only supported sites:** links to sites yt-dlp doesn't support are turned down at once, without trying to download.
 - **Gentle on sites:** looking up more than 60 links in a minute pauses Paste and Get info for a minute.
-- **English and Tamil, light and dark.**
+- **English and Tamil.**
 - **Keeps itself working:** YouTube changes often, so Fetchmark fetches the latest yt-dlp on first launch, and you can update it from Settings with one click.
 
 ## Sites it works with
@@ -71,7 +73,7 @@ Fetchmark downloads the engine it needs, about 120 MB: yt-dlp, FFmpeg and Deno, 
 
 **Where do files go?** To **Movies/Fetchmark** on a Mac and **Videos\Fetchmark** on Windows, unless you choose another folder in Settings.
 
-**Does it send my data anywhere?** No. It talks only to the video sites you paste links from, to the engine's download pages, and to SponsorBlock if you turn that option on. If you choose a browser in **Settings > Sign-in and network**, it reads that browser's cookies on your computer and sends them only to the site you download from.
+**Does it send my data anywhere?** No. It talks only to the video sites you paste links from (for the video and the site's own icon), to the engine's download pages, and to SponsorBlock if you turn that option on. If you choose a browser in **Settings > Sign-in and network**, it reads that browser's cookies on your computer and sends them only to the site you download from.
 
 **Why isn't 4K offered?** Fetchmark only shows the qualities the video has. Many videos stop at 1080p.
 

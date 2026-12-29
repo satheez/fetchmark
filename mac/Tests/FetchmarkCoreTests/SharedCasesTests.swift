@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 @testable import FetchmarkCore
 
@@ -33,6 +34,8 @@ final class SharedCasesTests: XCTestCase {
             switch expect["type"] as! String {
             case "done":
                 XCTAssertEqual(got, .done(path: expect["path"] as! String), line)
+            case "exists":
+                XCTAssertEqual(got, .exists(path: expect["path"] as! String), line)
             case "processing":
                 XCTAssertEqual(got, .processing, line)
             default:
@@ -142,11 +145,56 @@ final class SharedCasesTests: XCTestCase {
             if e.keys.contains("audioKbps") {
                 XCTAssertEqual(got.audioKbps, (e["audioKbps"] as? NSNumber)?.intValue, name)
             }
+            if let sizes = e["sizes"] as? [String: NSNumber] {
+                for p in files.presets.presets {
+                    let size = p.isAvailable(in: got) ? got.size(of: p) : nil
+                    XCTAssertEqual(size, sizes[p.id]?.doubleValue, "\(name): \(p.id)")
+                }
+            }
             let entries = (e["entries"] as! [[String: Any]]).map {
                 PlaylistEntry(id: $0["id"] as! String, title: $0["title"] as! String, url: $0["url"] as! String,
                               duration: optionalDouble($0["duration"]))
             }
             XCTAssertEqual(got.entries, entries, name)
+        }
+    }
+
+    func testDuplicates() throws {
+        let all = try cases("duplicate-cases.json")
+        func list(_ key: String) -> [[String: Any]] { all[key] as! [[String: Any]] }
+        for c in list("sites") {
+            XCTAssertEqual(files.sites.site(of: c["url"] as! String)?.name, optionalString(c["site"]), c["url"] as! String)
+        }
+        for c in list("videoKeys") { XCTAssertEqual(Links.videoKey(c["url"] as! String), c["key"] as! String) }
+        for c in list("versions") {
+            let preset = files.presets.preset(id: c["preset"] as! String)
+            let v = Version(preset: preset, best: (c["height"] as? NSNumber)?.intValue, container: c["container"] as! String,
+                            start: c["start"] as! String, end: c["end"] as! String)
+            XCTAssertEqual(v.text, c["version"] as! String)
+            XCTAssertEqual(Version(v.text), v)
+            XCTAssertEqual(v.tag(for: preset), c["tag"] as! String)
+        }
+        for c in list("same") {
+            let saved = c["saved"] as! [String: Any], wanted = c["wanted"] as! [String: Any]
+            let row = HistoryEntry(title: "", url: "", format: saved["preset"] as! String, path: saved["path"] as! String, date: Date(),
+                                   status: "done", version: saved["version"] as! String)
+            let want = try XCTUnwrap(Version(wanted["version"] as! String))
+            XCTAssertEqual(row.savedVersion(files.presets).isSame(as: want, preset: row.format, otherPreset: wanted["preset"] as! String),
+                           c["same"] as! Bool, c["name"] as! String)
+        }
+        for c in list("suffixes") {
+            XCTAssertEqual(FileNames.freeSuffix(names: c["names"] as! [String], stem: c["stem"] as! String, tag: c["tag"] as! String),
+                           c["suffix"] as! String)
+        }
+        let builder = ArgumentBuilder(presets: files.presets, progress: files.progress)
+        for c in list("templates") {
+            XCTAssertEqual(builder.withSuffix(c["template"] as! String, c["suffix"] as! String), c["expect"] as! String)
+        }
+    }
+
+    func testPageIcons() throws {
+        for case let c as [String: Any] in try cases("icon-cases.json")["cases"] as! [Any] {
+            XCTAssertEqual(PageIcon.find(in: c["html"] as! String), optionalString(c["icon"]), c["name"] as! String)
         }
     }
 
@@ -167,8 +215,9 @@ final class SharedCasesTests: XCTestCase {
 final class CoreTests: XCTestCase {
     func testOverallProgress() {
         XCTAssertNil(ProgressParser.overall(finishedParts: 0, current: nil, expectedParts: 2))
-        XCTAssertEqual(ProgressParser.overall(finishedParts: 0, current: 0.5, expectedParts: 2), 0.25)
-        XCTAssertEqual(ProgressParser.overall(finishedParts: 1, current: 0.5, expectedParts: 2), 0.75)
+        XCTAssertEqual(ProgressParser.overall(finishedParts: 0, current: 0.5, expectedParts: 2) ?? 0, 0.475, accuracy: 0.0001)
+        XCTAssertEqual(ProgressParser.overall(finishedParts: 1, current: 0.5, expectedParts: 2) ?? 0, 0.975, accuracy: 0.0001)
+        XCTAssertEqual(ProgressParser.overall(finishedParts: 0, current: 0.5, expectedParts: 1), 0.5)
         XCTAssertEqual(ProgressParser.overall(finishedParts: 3, current: 1, expectedParts: 2), 1)
     }
 
@@ -177,6 +226,10 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Formatting.duration(725), "12:05")
         XCTAssertEqual(Formatting.duration(3723), "1:02:03")
         XCTAssertEqual(Formatting.duration(nil), "")
+        let same = Formatting.pair(255_000_000, of: 412_000_000)
+        XCTAssertEqual(same.done + " of " + same.total, "255 of 412 MB")
+        let mixed = Formatting.pair(456_000_000, of: 1_200_000_000)
+        XCTAssertEqual(mixed.done + " of " + mixed.total, "456 MB of 1.2 GB")
     }
 
     func testErrorDetail() {
@@ -189,6 +242,96 @@ final class CoreTests: XCTestCase {
         try Data("abc".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         XCTAssertEqual(try Checksums.sha256(of: url), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    }
+
+    func testSizeOfAPart() {
+        let info = VideoInfo(isPlaylist: false, id: "", title: "", channel: nil, duration: 200, thumbnail: nil, url: nil, subtitleLanguages: [],
+                             maxHeight: 720, entries: [], qualities: [QualityLevel(height: 720, fps: 30)],
+                             formats: [SiteFormat(height: 720, vcodec: "h264", acodec: "aac", bytes: 1000)])
+        let p = Preset(id: "video-720", kind: "video", label: "", help: nil, height: 720, format: "", args: [], thumbnail: nil)
+        XCTAssertEqual(info.size(of: p), 1000)
+        XCTAssertEqual(info.size(of: p, start: "0:50", end: "1:40"), 250)
+        XCTAssertEqual(info.size(of: p, start: "2:30"), 250)
+        XCTAssertEqual(info.size(of: p, end: "10:00"), 1000)
+    }
+
+    func testQueueStore() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("fetchmark-queue-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = QueueStore(file: file)
+        XCTAssertEqual(store.load(), [])
+        var request = DownloadRequest(url: "https://youtu.be/x", presetID: "video-1080", folder: "/tmp", template: "%(title)s.%(ext)s")
+        request.suffix = " (2)"
+        request.proxy = "http://user:secret@example.com"
+        request.cookiesBrowser = "firefox"
+        store.save([SavedDownload(request: request, title: "தமிழ்", best: 2160, fraction: 0.4, started: true, replaces: "/tmp/a.mp4")])
+        XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("secret"))
+        let back = try XCTUnwrap(store.load().first)
+        XCTAssertEqual(back.title, "தமிழ்")
+        XCTAssertEqual(back.request.suffix, " (2)")
+        XCTAssertEqual(back.request.proxy, "")
+        XCTAssertEqual(back.fraction, 0.4)
+        try Data("not json".utf8).write(to: file)
+        XCTAssertEqual(store.load(), [])
+        store.save([])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testReplace() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("fetchmark-replace-\(UUID().uuidString)")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        func put(_ name: String, _ text: String) throws -> String {
+            let u = dir.appendingPathComponent(name)
+            try Data(text.utf8).write(to: u)
+            return u.path
+        }
+        func read(_ name: String) -> String? { try? String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8) }
+
+        // The same type, with subtitles beside it.
+        let old = try put("Clip 1.5.mp4", "old"); _ = try put("Clip 1.5.en.srt", "old subs"); _ = try put("Clip 1.5 extra.mp4", "other")
+        let new = try put("Clip 1.5 (2).mp4", "new"); _ = try put("Clip 1.5 (2).en.srt", "new subs")
+        XCTAssertEqual(try FileNames.replace(old, with: new), old)
+        XCTAssertEqual(read("Clip 1.5.mp4"), "new")
+        XCTAssertEqual(read("Clip 1.5.en.srt"), "new subs")
+        XCTAssertEqual(read("Clip 1.5 extra.mp4"), "other")
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: dir.path).count, 3)
+
+        // Another type, where a file the user wasn't asked about already has that name.
+        let webm = try put("A.webm", "old"); _ = try put("A.mp4", "not asked about"); let mp4 = try put("A (2).mp4", "new")
+        let end = try FileNames.replace(webm, with: mp4)
+        XCTAssertEqual(read("A.mp4"), "not asked about")
+        XCTAssertNil(read("A.webm"))
+        XCTAssertEqual(try String(contentsOfFile: end, encoding: .utf8), "new")
+
+        // The old file is already gone.
+        let late = try put("B (2).mp4", "new")
+        XCTAssertEqual(try FileNames.replace(dir.appendingPathComponent("B.mp4").path, with: late), dir.appendingPathComponent("B.mp4").path)
+        XCTAssertEqual(read("B.mp4"), "new")
+    }
+
+    func testHistoryKnowsWhatWasSaved() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("fetchmark-saved-\(UUID().uuidString).sqlite").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        // A history file from 0.1.0, without the version column, opens and gains it.
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, """
+            CREATE TABLE downloads (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, url TEXT NOT NULL, format TEXT NOT NULL,
+                path TEXT NOT NULL, date REAL NOT NULL, status TEXT NOT NULL);
+            INSERT INTO downloads (title, url, format, path, date, status) VALUES ('Old', 'https://youtu.be/x?si=1', 'video-720', '/tmp/old.mp4', 100, 'done');
+            """, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        for _ in 0..<2 { _ = try HistoryStore(path: path) }
+        let store = try HistoryStore(path: path)
+        try store.add(HistoryEntry(title: "New", url: "https://www.youtube.com/watch?v=x", format: "video-best", path: "/tmp/new.mp4",
+                                   date: Date(timeIntervalSince1970: 200), status: "done", version: "1080|mp4|"))
+        try store.add(HistoryEntry(title: "Failed", url: "https://youtu.be/x", format: "video-best", path: "", date: Date(), status: "failed"))
+        XCTAssertEqual(store.finishedByVideo()["youtube:x"]?.map(\.title), ["New", "Old"])
+        XCTAssertEqual(store.finishedByVideo()["youtube:x"]?.map(\.version), ["1080|mp4|", ""])
+        XCTAssertEqual(store.finished(at: "/tmp/old.mp4")?.title, "Old")
+        XCTAssertNil(store.finished(at: "/tmp/none.mp4"))
     }
 
     func testHistory() throws {

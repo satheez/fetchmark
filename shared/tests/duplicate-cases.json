@@ -1,0 +1,67 @@
+{
+  "note": "How the apps tell that a video is already saved. sites: which popular site a link belongs to (for its icon). videoKeys: one key per video, however its link is written. versions: what is recorded for a download ('height' is the best quality the site had, when known), and the short tag for file names. same: whether a saved file and a new download are the same version; files saved before versions were recorded have an empty version. suffixes: the ending for a second copy. templates: where the ending goes.",
+  "sites": [
+    { "url": "https://www.youtube.com/watch?v=abc", "site": "YouTube" },
+    { "url": "https://youtu.be/abc", "site": "YouTube" },
+    { "url": "https://m.youtube.com/watch?v=abc", "site": "YouTube" },
+    { "url": "HTTPS://WWW.YOUTUBE.COM/watch?v=abc", "site": "YouTube" },
+    { "url": "https://notyoutube.com/watch?v=abc", "site": null },
+    { "url": "https://youtube.com.example.org/watch", "site": null },
+    { "url": "https://twitter.com/a/status/1", "site": "X (Twitter)" },
+    { "url": "https://netflix.com/title/1", "site": null },
+    { "url": "https://artist.bandcamp.com/track/x", "site": "Bandcamp" },
+    { "url": "https://vimeo.com:443/76979871", "site": "Vimeo" }
+  ],
+  "videoKeys": [
+    { "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "key": "youtube:aqz-KE-bpKQ" },
+    { "url": "https://www.youtube.com/watch?list=PL1&v=aqz-KE-bpKQ&t=30s", "key": "youtube:aqz-KE-bpKQ" },
+    { "url": "https://youtu.be/aqz-KE-bpKQ?si=xyz", "key": "youtube:aqz-KE-bpKQ" },
+    { "url": "https://m.youtube.com/shorts/aqz-KE-bpKQ/", "key": "youtube:aqz-KE-bpKQ" },
+    { "url": "https://music.youtube.com/watch?v=aqz-KE-bpKQ", "key": "youtube:aqz-KE-bpKQ" },
+    { "url": "https://www.youtube.com/live/aqz-KE-bpKQ?feature=share", "key": "youtube:aqz-KE-bpKQ" },
+    { "url": "https://www.youtube.com/@SomeChannel", "key": "youtube.com/@SomeChannel" },
+    { "url": "https://vimeo.com/76979871#t=5", "key": "vimeo.com/76979871" },
+    { "url": "http://www.vimeo.com/76979871/", "key": "vimeo.com/76979871" },
+    { "url": "https://www.instagram.com/reel/AbC/?igsh=1&utm_source=x", "key": "instagram.com/reel/AbC" },
+    { "url": "https://example.com/watch?id=7&page=2", "key": "example.com/watch?id=7&page=2" },
+    { "url": "https://example.com/watch?id=8&page=2", "key": "example.com/watch?id=8&page=2" }
+  ],
+  "versions": [
+    { "preset": "video-1080", "height": 2160, "container": "mp4", "start": "", "end": "", "version": "1080|mp4|", "tag": "1080p" },
+    { "preset": "video-best", "height": 2160, "container": "mkv", "start": "", "end": "", "version": "2160|mkv|", "tag": "4K" },
+    { "preset": "video-best", "height": null, "container": "mp4", "start": "", "end": "", "version": "|mp4|", "tag": "" },
+    { "preset": "video-compat", "height": 2160, "container": "mp4", "start": "", "end": "", "version": "|mp4|", "tag": "" },
+    { "preset": "video-720", "height": 1080, "container": "mp4", "start": "1:00", "end": "2:30", "version": "720|mp4|*60-150", "tag": "720p" },
+    { "preset": "audio-mp3", "height": 1080, "container": "mkv", "start": "", "end": "", "version": "||", "tag": "MP3" }
+  ],
+  "same": [
+    { "name": "the same fixed quality", "saved": { "preset": "video-1080", "version": "1080|mp4|", "path": "a.mp4" }, "wanted": { "preset": "video-1080", "version": "1080|mp4|" }, "same": true },
+    { "name": "best available was 1080p, and 1080p is asked for", "saved": { "preset": "video-best", "version": "1080|mp4|", "path": "a.mp4" }, "wanted": { "preset": "video-1080", "version": "1080|mp4|" }, "same": true },
+    { "name": "best available has become better", "saved": { "preset": "video-best", "version": "1080|mp4|", "path": "a.mp4" }, "wanted": { "preset": "video-best", "version": "2160|mp4|" }, "same": false },
+    { "name": "another quality", "saved": { "preset": "video-1080", "version": "1080|mp4|", "path": "a.mp4" }, "wanted": { "preset": "video-720", "version": "720|mp4|" }, "same": false },
+    { "name": "another file type", "saved": { "preset": "video-1080", "version": "1080|mp4|", "path": "a.mp4" }, "wanted": { "preset": "video-1080", "version": "1080|mkv|" }, "same": false },
+    { "name": "only a part was saved", "saved": { "preset": "video-1080", "version": "1080|mp4|*0-60", "path": "a.mp4" }, "wanted": { "preset": "video-1080", "version": "1080|mp4|" }, "same": false },
+    { "name": "video saved, audio wanted", "saved": { "preset": "video-best", "version": "1080|mp4|", "path": "a.mp4" }, "wanted": { "preset": "audio-m4a", "version": "||" }, "same": false },
+    { "name": "the same audio format", "saved": { "preset": "audio-mp3", "version": "||", "path": "a.mp3" }, "wanted": { "preset": "audio-mp3", "version": "||" }, "same": true },
+    { "name": "another audio format", "saved": { "preset": "audio-mp3", "version": "||", "path": "a.mp3" }, "wanted": { "preset": "audio-flac", "version": "||" }, "same": false },
+    { "name": "saved before versions were recorded", "saved": { "preset": "video-720", "version": "", "path": "a.mp4" }, "wanted": { "preset": "video-720", "version": "720|mp4|" }, "same": true },
+    { "name": "saved before versions were recorded, as MKV", "saved": { "preset": "video-720", "version": "", "path": "a.mkv" }, "wanted": { "preset": "video-720", "version": "720|mp4|" }, "same": false },
+    { "name": "best available, saved before versions were recorded", "saved": { "preset": "video-best", "version": "", "path": "a.mp4" }, "wanted": { "preset": "video-best", "version": "2160|mp4|" }, "same": true }
+  ],
+  "suffixes": [
+    { "names": ["Clip.mp4"], "stem": "Clip", "tag": "720p", "suffix": " (720p)" },
+    { "names": ["Clip.mp4", "clip (720P).mp4"], "stem": "Clip", "tag": "720p", "suffix": " (2)" },
+    { "names": ["Clip.mp4", "Clip (2).f137.mp4.part", "Clip (3).mkv"], "stem": "Clip", "tag": "", "suffix": " (4)" },
+    { "names": ["Clip.mp4", "Clip (2).mp4"], "stem": "Clip (2)", "tag": "", "suffix": " (3)" },
+    { "names": ["Clip.mp4", "Clip (720p).mp4"], "stem": "Clip (720p)", "tag": "", "suffix": " (2)" },
+    { "names": ["Part (2).mp4"], "stem": "Part (2)", "tag": "720p", "suffix": " (720p)" },
+    { "names": ["Clip (2) extra.mp4"], "stem": "Clip", "tag": "", "suffix": " (2)" },
+    { "names": [], "stem": "தமிழ் பாடம் 1.5", "tag": "MP3", "suffix": " (MP3)" }
+  ],
+  "templates": [
+    { "template": "%(title)s.%(ext)s", "suffix": " (2)", "expect": "%(title)s (2).%(ext)s" },
+    { "template": "%(uploader)s/%(title)s [%(id)s].%(ext)s", "suffix": " (720p)", "expect": "%(uploader)s/%(title)s [%(id)s] (720p).%(ext)s" },
+    { "template": "", "suffix": " (2)", "expect": "%(title)s (2).%(ext)s" },
+    { "template": "%(title)s", "suffix": " (2)", "expect": "%(title)s (2)" }
+  ]
+}

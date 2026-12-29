@@ -18,7 +18,6 @@ public sealed class AppSettings
     public string CookiesBrowser { get; set; } = "";        // empty: don't use a browser's sign-in
     public string SpeedLimit { get; set; } = "";
     public string Proxy { get; set; } = "";
-    public string Theme { get; set; } = "system";           // system, light or dark
     public string Language { get; set; } = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ta" ? "ta" : "en";
     public bool AcceptedNotice { get; set; }
 

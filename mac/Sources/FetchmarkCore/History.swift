@@ -9,8 +9,9 @@ public struct HistoryEntry: Identifiable, Equatable, Sendable {
     public var path: String
     public var date: Date
     public var status: String   // "done", "failed" or "cancelled"
+    public var version: String  // see Version; empty for downloads made before it was recorded
 
-    public init(id: Int64 = 0, title: String, url: String, format: String, path: String, date: Date, status: String) {
+    public init(id: Int64 = 0, title: String, url: String, format: String, path: String, date: Date, status: String, version: String = "") {
         self.id = id
         self.title = title
         self.url = url
@@ -18,6 +19,7 @@ public struct HistoryEntry: Identifiable, Equatable, Sendable {
         self.path = path
         self.date = date
         self.status = status
+        self.version = version
     }
 }
 
@@ -38,17 +40,19 @@ public final class HistoryStore {
             );
             CREATE INDEX IF NOT EXISTS downloads_date ON downloads(date);
             """)
+        // Added after 0.1.0. Fails harmlessly when the column is already there.
+        try? exec("ALTER TABLE downloads ADD COLUMN version TEXT NOT NULL DEFAULT ''")
     }
 
     deinit { sqlite3_close(db) }
 
     @discardableResult
     public func add(_ e: HistoryEntry) throws -> Int64 {
-        let stmt = try prepare("INSERT INTO downloads (title, url, format, path, date, status) VALUES (?, ?, ?, ?, ?, ?)")
+        let stmt = try prepare("INSERT INTO downloads (title, url, format, path, date, status, version) VALUES (?, ?, ?, ?, ?, ?, ?)")
         defer { sqlite3_finalize(stmt) }
         bind(stmt, 1, e.title); bind(stmt, 2, e.url); bind(stmt, 3, e.format); bind(stmt, 4, e.path)
         sqlite3_bind_double(stmt, 5, e.date.timeIntervalSince1970)
-        bind(stmt, 6, e.status)
+        bind(stmt, 6, e.status); bind(stmt, 7, e.version)
         guard sqlite3_step(stmt) == SQLITE_DONE else { throw lastError() }
         return sqlite3_last_insert_rowid(db)
     }
@@ -57,8 +61,8 @@ public final class HistoryStore {
     public func search(_ text: String, limit: Int = 1000) -> [HistoryEntry] {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let sql = q.isEmpty
-            ? "SELECT id, title, url, format, path, date, status FROM downloads ORDER BY date DESC, id DESC LIMIT ?"
-            : "SELECT id, title, url, format, path, date, status FROM downloads WHERE title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\' ORDER BY date DESC, id DESC LIMIT ?"
+            ? "SELECT id, title, url, format, path, date, status, version FROM downloads ORDER BY date DESC, id DESC LIMIT ?"
+            : "SELECT id, title, url, format, path, date, status, version FROM downloads WHERE title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\' ORDER BY date DESC, id DESC LIMIT ?"
         guard let stmt = try? prepare(sql) else { return [] }
         defer { sqlite3_finalize(stmt) }
         if q.isEmpty {
@@ -70,14 +74,37 @@ public final class HistoryStore {
             sqlite3_bind_int(stmt, 3, Int32(limit))
         }
         var rows: [HistoryEntry] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            rows.append(HistoryEntry(
-                id: sqlite3_column_int64(stmt, 0),
-                title: column(stmt, 1), url: column(stmt, 2), format: column(stmt, 3), path: column(stmt, 4),
-                date: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 5)),
-                status: column(stmt, 6)))
-        }
+        while sqlite3_step(stmt) == SQLITE_ROW { rows.append(entry(stmt)) }
         return rows
+    }
+
+    /// Finished downloads, newest first, grouped by video (see `Links.videoKey`).
+    public func finishedByVideo(limit: Int = 10_000) -> [String: [HistoryEntry]] {
+        guard let stmt = try? prepare("SELECT id, title, url, format, path, date, status, version FROM downloads WHERE status = 'done' AND path <> '' ORDER BY date DESC, id DESC LIMIT ?") else { return [:] }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_int(stmt, 1, Int32(limit))
+        var out: [String: [HistoryEntry]] = [:]
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let e = entry(stmt)
+            out[Links.videoKey(e.url), default: []].append(e)
+        }
+        return out
+    }
+
+    /// The last finished download that was saved at this path.
+    public func finished(at path: String) -> HistoryEntry? {
+        guard let stmt = try? prepare("SELECT id, title, url, format, path, date, status, version FROM downloads WHERE status = 'done' AND path = ? ORDER BY date DESC, id DESC LIMIT 1") else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        bind(stmt, 1, path)
+        return sqlite3_step(stmt) == SQLITE_ROW ? entry(stmt) : nil
+    }
+
+    private func entry(_ stmt: OpaquePointer?) -> HistoryEntry {
+        HistoryEntry(
+            id: sqlite3_column_int64(stmt, 0),
+            title: column(stmt, 1), url: column(stmt, 2), format: column(stmt, 3), path: column(stmt, 4),
+            date: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 5)),
+            status: column(stmt, 6), version: column(stmt, 7))
     }
 
     public func delete(id: Int64) throws {

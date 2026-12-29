@@ -1,86 +1,110 @@
 import SwiftUI
 
-/// One choice in a `Dropdown`: a title, an optional note under it, and an optional symbol.
+/// One choice in a list: a title and an optional note under it.
 struct DropdownItem<Value: Hashable>: Identifiable {
     let value: Value
     let title: String
     var note: String?
-    var icon: String?
     var id: Value { value }
 }
 
 /// A field that opens its choices in a small panel just under it. The panel floats over the page,
 /// so the page never moves, and a long list scrolls inside the panel instead of running off the window.
 struct Dropdown<Value: Hashable>: View {
-    let icon: String
-    let title: String
     let items: [DropdownItem<Value>]
-    let isSelected: (Value) -> Bool
-    let pick: (Value) -> Void
-    var width: CGFloat = 220
-    /// False for lists where several can be picked: the panel stays open.
-    var closeOnPick = true
-    /// Opens the panel for the screenshots.
-    var openOnDemo = false
+    @Binding var selection: Value
+    /// What the field is for, for VoiceOver.
+    let label: String
 
+    @State private var open = false
+    @State private var hover = false
+
+    private var title: String { items.first { $0.value == selection }?.title ?? "" }
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            HStack(spacing: 8) {
+                Text(title).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Brand.quietText)
+            }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Brand.text)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity)
+            .frame(height: 34)
+            .background(hover && !open ? Brand.window : Brand.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(open ? Brand.primary : Brand.stroke, lineWidth: open ? 1.5 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityLabel(label)
+        .accessibilityValue(title)
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            DropdownList(items: items, isSelected: { $0 == selection }) { value in
+                selection = value
+                open = false
+            }
+            .frame(width: 280)
+        }
+    }
+}
+
+/// One line under Options: a name, what's chosen, and a panel to change it. The whole line opens the panel.
+struct OptionRow<Panel: View>: View {
+    let title: String
+    let value: String
+    var enabled = true
+    var invalid = false
+    var last = false
+    /// Gets a way to close itself, for lists where picking one is all there is to do.
+    @ViewBuilder let panel: (@escaping () -> Void) -> Panel
     @State private var open = false
     @State private var hover = false
 
     var body: some View {
         Button { open.toggle() } label: {
-            HStack(spacing: 8) {
-                Image(systemName: icon).foregroundStyle(Brand.pink).frame(width: 16)
-                Text(title).lineLimit(1).truncationMode(.tail).foregroundStyle(.primary)
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(open ? 180 : 0))
+            HStack(spacing: 12) {
+                Text(title).foregroundStyle(Brand.text)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Text(value).fontWeight(.semibold)
+                    .foregroundStyle(invalid ? Brand.danger : enabled ? Brand.text : Brand.quietText)
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(2)
+                if enabled {
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(hover || open ? Brand.primary : Brand.quietText)
+                }
             }
-            .font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 12)
-            .frame(width: width, height: 36)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(open ? 0.1 : hover ? 0.085 : 0.055)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(open ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Color.primary.opacity(0.09)),
-                              lineWidth: open ? 1.5 : 1))
+            .font(.system(size: 14))
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 45, alignment: .leading)
+            .overlay(alignment: .bottom) { if !last { Rectangle().fill(Brand.rule).frame(height: 1) } }
             .contentShape(Rectangle())
-            .animation(.easeOut(duration: 0.15), value: open)
         }
         .buttonStyle(.plain)
+        .disabled(!enabled)
         .onHover { hover = $0 }
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
         .popover(isPresented: $open, arrowEdge: .bottom) {
-            DropdownList(items: items, isSelected: isSelected) { value in
-                pick(value)
-                if closeOnPick { open = false }
-            }
-            .frame(width: max(width, 240))
+            panel { open = false }
+                .foregroundStyle(Brand.text)
+                .tint(Brand.primary)
         }
-        .onAppear { if openOnDemo { open = true } }
-        .onChange(of: openOnDemo) { _, on in open = on }
     }
 }
 
-extension Dropdown {
-    /// A dropdown where exactly one choice is picked.
-    init(icon: String, items: [DropdownItem<Value>], selection: Binding<Value>, width: CGFloat = 220, openOnDemo: Bool = false) {
-        self.init(icon: icon,
-                  title: items.first { $0.value == selection.wrappedValue }?.title ?? "",
-                  items: items,
-                  isSelected: { $0 == selection.wrappedValue },
-                  pick: { selection.wrappedValue = $0 },
-                  width: width,
-                  openOnDemo: openOnDemo)
-    }
-}
-
-/// The panel's list. It is as tall as its rows up to `maxHeight`, then scrolls, and opens on the picked row.
-private struct DropdownList<Value: Hashable>: View {
+/// A panel's list. It is as tall as its rows up to `maxHeight`, then scrolls, and opens on the picked row.
+struct DropdownList<Value: Hashable>: View {
     let items: [DropdownItem<Value>]
     let isSelected: (Value) -> Bool
-    let pick: (Value) -> Void
     var maxHeight: CGFloat = 380
+    let pick: (Value) -> Void
 
     private static var plainRow: CGFloat { 34 }
     private static var noteRow: CGFloat { 48 }
@@ -125,37 +149,28 @@ private struct DropdownRow<Value: Hashable>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                if let icon = item.icon {
-                    Image(systemName: icon)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(selected ? Color.white : Brand.pink)
-                        .frame(width: 24, height: 24)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(selected ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Brand.pink.opacity(0.12))))
-                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
                         .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                        .foregroundStyle(Brand.text)
                         .lineLimit(1)
                     if let note = item.note {
-                        Text(note).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(note).font(.system(size: 11)).foregroundStyle(Brand.quietText).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
                 if selected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Brand.pink)
+                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Brand.primary)
                 }
             }
             .padding(.horizontal, 10)
             .frame(height: height)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(selected ? Brand.pink.opacity(0.13) : hover ? Color.primary.opacity(0.07) : Color.clear))
+            .background(selected ? Brand.primaryTint : hover ? Brand.segment : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .help(item.note ?? "")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

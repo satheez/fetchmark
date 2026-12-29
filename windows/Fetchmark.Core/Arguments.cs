@@ -17,6 +17,12 @@ public sealed record DownloadRequest(string Url, string PresetId, string Folder,
     public string SpeedLimit { get; init; } = "";
     public string Proxy { get; init; } = "";
     public bool NoPlaylist { get; init; } = true;
+    /// <summary>Added to the file's name for a second copy, like " (720p)". Empty for most downloads.</summary>
+    public string Suffix { get; init; } = "";
+
+    /// <summary>A part of a video is fetched in one go by FFmpeg, which can't carry on where it stopped.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CanResume => !ArgumentBuilder.GetSection(SectionStart, SectionEnd).IsRange;
 }
 
 /// <summary>The part of a video to keep: Whole, Invalid, or a "*start-end" range for --download-sections.</summary>
@@ -35,6 +41,14 @@ public sealed class ArgumentBuilder(PresetFile presets, ProgressSpec progress)
     {
         var t = (template ?? "").Trim();
         return t.Length == 0 || t.Contains("..") ? progress.DefaultTemplate : t;
+    }
+
+    /// <summary>Puts an ending before the file type: "%(title)s.%(ext)s" → "%(title)s (2).%(ext)s".</summary>
+    public string WithSuffix(string? template, string suffix)
+    {
+        var t = SafeTemplate(template);
+        var at = t.LastIndexOf(".%(ext)s", StringComparison.Ordinal);
+        return at < 0 ? t + suffix : t[..at] + suffix + t[at..];
     }
 
     /// <summary>"90", "1:30" or "1:02:45" → seconds. Empty → null. Anything else → -1.</summary>
@@ -95,7 +109,9 @@ public sealed class ArgumentBuilder(PresetFile presets, ProgressSpec progress)
         var preset = presets.Find(r.PresetId);
         var a = new List<string>
         {
-            "--ignore-config", "--newline", "--progress", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
+            // --print would silence yt-dlp, and with it the lines that say it is joining or converting.
+            // Five progress lines a second are plenty; a fast connection would otherwise bring thousands.
+            "--ignore-config", "--newline", "--no-quiet", "--progress", "--progress-delta", "0.2", "--no-simulate", "--no-mtime", "--encoding", "utf-8",
             "--progress-template", progress.ProgressTemplate,
             "--print", progress.DonePrint,
             "--ffmpeg-location", ffmpeg,
@@ -105,7 +121,7 @@ public sealed class ArgumentBuilder(PresetFile presets, ProgressSpec progress)
         if (CleanProxy(r.Proxy) is string p) a.AddRange(["--proxy", p]);
         if (CleanSpeed(r.SpeedLimit) is string sp) a.AddRange(["-r", sp]);
         if (r.NoPlaylist) a.Add("--no-playlist");
-        a.AddRange(["-P", r.Folder, "-o", SafeTemplate(r.Template), "-f", preset.Format]);
+        a.AddRange(["-P", r.Folder, "-o", WithSuffix(r.Template, r.Suffix), "-f", preset.Format]);
         a.AddRange(preset.Args);
         if (!preset.IsAudio)
         {

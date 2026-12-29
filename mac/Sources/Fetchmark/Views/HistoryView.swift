@@ -9,46 +9,46 @@ struct HistoryView: View {
     @State private var confirmClear = false
 
     var body: some View {
-        Group {
-            if entries.isEmpty {
-                EmptyPage(icon: "clock.arrow.circlepath", title: model.t("history.title"), text: model.t("history.empty")) {
-                    EmptyView()
+        VStack(spacing: 20) {
+            PageHeader(title: model.t("history.title")) {
+                if !entries.isEmpty || !search.isEmpty {
+                    OutlinedField(prompt: model.t("history.search"), text: $search, label: model.t("history.search"), icon: "magnifyingglass")
+                        .frame(width: 220)
+                    Button(model.t("history.clear")) { confirmClear = true }
+                        .buttonStyle(PlainButton())
                 }
+            }
+            .pageWidth()
+            if entries.isEmpty {
+                EmptyPage(icon: "clock", text: model.t(search.isEmpty ? "history.empty" : "history.noMatch")) { EmptyView() }
+                    .pageWidth()
+                Spacer(minLength: 0)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 22) {
                         ForEach(groups, id: \.title) { group in
-                            VStack(alignment: .leading, spacing: 8) {
-                                FieldTitle(text: group.title).padding(.leading, 6)
+                            VStack(alignment: .leading, spacing: 9) {
+                                SectionTitle(text: group.title)
                                 VStack(spacing: 0) {
                                     ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
-                                        if index > 0 { Divider().padding(.leading, 88) }
-                                        HistoryRow(entry: entry).padding(.horizontal, 14).padding(.vertical, 10)
+                                        HistoryRow(entry: entry)
+                                            .overlay(alignment: .top) { if index > 0 { Rectangle().fill(Brand.rule).frame(height: 1) } }
                                     }
                                 }
+                                .padding(.horizontal, 20)
                                 .card(padding: 0)
                             }
                         }
                     }
-                    .padding(.horizontal, 32)
-                    .padding(.vertical, 20)
-                    .frame(maxWidth: 920)
-                    .frame(maxWidth: .infinity)
+                    .pageWidth()
+                    .padding(.bottom, 24)
                 }
-                .scrollContentBackground(.hidden)
             }
         }
-        .searchable(text: $search, prompt: model.t("history.search"))
+        .padding(.top, 8)
         .onAppear(perform: reload)
         .onChange(of: search) { _, _ in reload() }
         .onChange(of: model.historyVersion) { _, _ in reload() }
-        .toolbar {
-            ToolbarItem {
-                Button(model.t("history.clear"), systemImage: "trash") { confirmClear = true }
-                    .disabled(entries.isEmpty && search.isEmpty)
-                    .help(model.t("history.clear"))
-            }
-        }
         .confirmationDialog(model.t("history.clear"), isPresented: $confirmClear) {
             Button(model.t("history.clear"), role: .destructive) {
                 try? model.history?.clear()
@@ -82,48 +82,43 @@ struct HistoryRow: View {
 
     var exists: Bool { !entry.path.isEmpty && FileManager.default.fileExists(atPath: entry.path) }
 
-    /// "December 16, 2026 · Audio · M4A", and a note when the file is gone.
+    /// "14:05 · Audio · M4A", and a note when it failed or the file is gone.
     private var metadata: String {
         var bits = [entry.date.formatted(date: .omitted, time: .shortened), model.presetLabel(entry.format)]
-        if entry.status == "done" && !exists { bits.append(model.t("history.missing")) }
+        if entry.status != "done" { bits.append(model.t("downloads.failed")) }
+        else if !exists { bits.append(model.t("history.missing")) }
         return bits.joined(separator: " · ")
     }
 
     var body: some View {
-        HStack(spacing: 14) {
-            ZStack(alignment: .bottomTrailing) {
-                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Brand.placeholder(for: entry.title))
-                    .frame(width: 64, height: 40)
-                    .overlay(Image(systemName: entry.format.hasPrefix("audio") ? "music.note" : "play.fill").foregroundStyle(.white))
-                Image(systemName: entry.status == "done" ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                    .foregroundStyle(.white, entry.status == "done" ? Color.green : Color.red)
-                    .offset(x: 5, y: 5)
-            }
+        HStack(spacing: 16) {
+            SiteIcon(url: entry.url, size: 26) { SymbolTile(symbol: entry.format.hasPrefix("audio") ? "music.note" : "film") }
             VStack(alignment: .leading, spacing: 3) {
-                Text(entry.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
-                Text(metadata).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(entry.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Brand.text).lineLimit(1)
+                Text(metadata).font(.system(size: 13)).monospacedDigit().foregroundStyle(Brand.quietText).lineLimit(1)
             }
-            Spacer()
-            HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
                 if exists {
-                    Button(model.t("downloads.showInFinder"), systemImage: "folder") { model.reveal(entry.path) }
-                        .buttonStyle(IconButtonStyle()).help(model.t("downloads.showInFinder"))
-                    Button(model.t("downloads.open"), systemImage: "play.fill") { model.open(entry.path) }
-                        .buttonStyle(IconButtonStyle()).help(model.t("downloads.open"))
+                    Button(model.t("downloads.show")) { model.reveal(entry.path) }.help(model.t("downloads.showInFinder"))
+                    Button(model.t("downloads.open")) { model.open(entry.path) }
                 }
-                Button(model.t("history.redownload"), systemImage: "arrow.down") {
-                    model.pendingURL = entry.url
-                    model.page = .download
-                }
-                .buttonStyle(IconButtonStyle(tint: Brand.pink)).help(model.t("history.redownload"))
+                Button(model.t("history.redownload"), action: redownload)
             }
+            .buttonStyle(PlainButton())
         }
+        .padding(.vertical, 13)
         .contextMenu {
-            Button(model.t("history.redownload")) { model.pendingURL = entry.url; model.page = .download }
+            Button(model.t("history.redownload"), action: redownload)
             Button(model.t("history.copyLink")) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(entry.url, forType: .string)
             }
         }
+    }
+
+    private func redownload() {
+        model.pendingURL = entry.url
+        model.page = .download
     }
 }
