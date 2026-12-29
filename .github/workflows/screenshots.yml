@@ -1,7 +1,8 @@
 name: Update screenshots
 
-# Run by hand after a successful build: copies the README pictures that the build rendered
-# (Mac and Windows) into docs/images and commits them.
+# Run by hand on a branch after its build has passed: copies the README pictures that the build
+# rendered (Mac and Windows) into docs/images and commits them to that branch. main only takes
+# pull requests, so choose the pull request's branch.
 on:
   workflow_dispatch:
 
@@ -18,7 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           echo "Using build run $RUN"
           mkdir -p shots
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n fetchmark-mac-logs-and-screenshots -D shots/mac || true
