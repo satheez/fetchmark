@@ -4,6 +4,8 @@
 
 A small, free app for Mac and Windows that downloads videos and audio from YouTube and more than a thousand other sites. Paste a link, pick a quality, and it saves the file. It's built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), and the app is available in English and Tamil.
 
+Website: https://satheez.dev/apps/fetchmark/
+
 [![Tests](https://github.com/satheez/fetchmark/actions/workflows/ci.yml/badge.svg)](https://github.com/satheez/fetchmark/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-5B21B6.svg)](LICENSE)
 ![Mac and Windows](https://img.shields.io/badge/Mac%20%7C%20Windows-DB2777.svg)
